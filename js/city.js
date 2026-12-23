@@ -1,11 +1,12 @@
 // The breakable city: one grid of 4 m cells, two kilometres across. Same rules as the Mac game; the drawing is rebuilt for phones.
 // Every building is planned at the start (size, shape, colour). Its 4 m pieces are only worked out when you get near or hit it.
 // Nothing is ever forgotten, so what you knock down stays down. Close buildings are drawn piece by piece, the rest as plain blocks with painted windows.
-import {THREE,S,BLOCK,STREET,PITCH,clamp,rng,V,Q,G,U,TEX,TAU,SUN,surface} from './core.js';
+import {THREE,S,BLOCK,STREET,PITCH,clamp,rng,V,Q,G,U,TEX,TAU,SUN,TOWN,FLAGS,surface} from './core.js';import {coast,NEON} from './themes.js';
 // wall picture, tint, facade type, glass, chance a room is lit
 const C=0,B=1,M=2,P=3;
-const STYLES=[[C,[.72,.74,.76],0,[.05,.07,.08],.16],[B,[.95,.72,.62],1,[.04,.05,.06],.22],[M,[.55,.58,.62],2,[.05,.10,.13],.2],[P,[.86,.80,.70],1,[.05,.06,.07],.18],[M,[.62,.62,.62],3,[.08,.08,.07],.14],[P,[.95,.95,.93],0,[.04,.06,.08],.16],[M,[.34,.42,.50],2,[.03,.13,.22],.24],[B,[.52,.42,.38],1,[.04,.05,.06],.26],[M,[.40,.46,.44],2,[.04,.12,.11],.2],[C,[.86,.80,.70],4,[.05,.06,.07],.2],[B,[.90,.78,.62],5,[.05,.06,.07],.24],[P,[.60,.66,.70],4,[.04,.07,.09],.2],[M,[.62,.44,.34],2,[.10,.07,.05],.22]];
-const PAINTS=[[1,1,1],[1.05,.95,.82],[.80,.88,1],[.95,.78,.68],[.78,.82,.80],[1.1,1.05,.95]];
+const fill=(l,n)=>Array.from({length:n},(_,i)=>l[i%l.length]); // the shaders expect 13 styles and 6 paints
+const STYLES=TOWN.styles?fill(TOWN.styles,13):[[C,[.72,.74,.76],0,[.05,.07,.08],.16],[B,[.95,.72,.62],1,[.04,.05,.06],.22],[M,[.55,.58,.62],2,[.05,.10,.13],.2],[P,[.86,.80,.70],1,[.05,.06,.07],.18],[M,[.62,.62,.62],3,[.08,.08,.07],.14],[P,[.95,.95,.93],0,[.04,.06,.08],.16],[M,[.34,.42,.50],2,[.03,.13,.22],.24],[B,[.52,.42,.38],1,[.04,.05,.06],.26],[M,[.40,.46,.44],2,[.04,.12,.11],.2],[C,[.86,.80,.70],4,[.05,.06,.07],.2],[B,[.90,.78,.62],5,[.05,.06,.07],.24],[P,[.60,.66,.70],4,[.04,.07,.09],.2],[M,[.62,.44,.34],2,[.10,.07,.05],.22]];
+const PAINTS=TOWN.paints?fill(TOWN.paints,6):[[1,1,1],[1.05,.95,.82],[.80,.88,1],[.95,.78,.68],[.78,.82,.80],[1.1,1.05,.95]];
 const ROUGH=[.85,.9,.6,.88];
 const lin=c=>c.map(x=>Math.pow(x,2.2));
 const BIT=[1,2,4,8,16,32,16,32,4,8,2,1,2,1,4,8,32,16,32,16,4,8,1,2]; // which side of a turned piece faces each way
@@ -17,7 +18,7 @@ if(iA.w<0.)P=vec3(0.);P=vec3(c*P.x+s*P.z,P.y,-s*P.x+c*P.z)+iA.xyz;N=vec3(c*N.x+s
 const FRAG=/*glsl*/`
 uniform highp sampler2DArray tWall,tWallN;uniform vec3 uTint[13],uGlass[13],uPaint[6];uniform vec4 uKind[13];
 void surf(inout vec3 col,inout float rough,inout float metal,inout vec3 glow,inout float occ,inout vec3 bump,inout float mirror,inout vec2 suv){
-  int id=int(vId.r*5.+.5);float floorNo=floor(inst.x/64./4.);int mask=int(mod(inst.x,64.)+.5);mask=BROKEN==1?int(iMask+.5):0;int st=int(mod(inst.w,16.)+.5),pt=int(inst.w/16.);float edge=9.,seedR=inst.y;suv=vU;
+  int id=int(vId.r*5.+.5);float floorNo=floor(inst.x/64./4.);int mask=int(mod(inst.x,64.)+.5);mask=BROKEN==1?int(iMask+.5):0;int trim=int(iMask+.5)/64;mask=mask-(mask/64)*64;int st=int(mod(inst.w,16.)+.5),pt=int(inst.w/16.);float edge=9.,seedR=inst.y;suv=vU;
   #if BROKEN==1
   if(mask>0){
     if((mask&1)!=0)edge=min(edge,2.-lp.x);if((mask&2)!=0)edge=min(edge,2.+lp.x);if((mask&4)!=0)edge=min(edge,2.-lp.y);if((mask&8)!=0)edge=min(edge,2.+lp.y);if((mask&16)!=0)edge=min(edge,2.-lp.z);if((mask&32)!=0)edge=min(edge,2.+lp.z);
@@ -32,6 +33,9 @@ void surf(inout vec3 col,inout float rough,inout float metal,inout vec3 glow,ino
     float lit=step(1.-uKind[st].y,seed)*(mask>0?0.:1.);vec3 lamp=mix(vec3(1.,.72,.42),vec3(.85,.93,1.),step(.6,fract(seed*13.)));float shade=exp(-hp.z*.22);
     float blind=step(lp.y,1.9-fract(seed*5.)*2.2*step(.55,fract(seed*3.)));
     vec3 room=paint*(.075*shade+lit*lamp*(.75+.6*smoothstep(2.4,0.,length(hp-vec3(0.,1.9,2.2)))));room=mix(vec3(.30,.29,.26)*(.12+lit*.7),room,blind);
+    #if NIGHT
+      room*=1.25;if(lit>.5&&fract(seed*31.)>.72)room*=neon(floor(seed*577.))*1.5+.06;
+    #endif
     vec3 v=normalize(cameraPosition-vW);float fres=pow(1.-clamp(-dot(rd,nn),0.,1.),4.);
     col=uGlass[st];metal=.75;rough=.07;mirror=1.;glow=room*(1.-fres)*1.1;
     bump=vec3((n3(lp*.9+seedR*50.)-.5)*.03,(n3(lp*.9+9.+seedR*50.)-.5)*.03,1.);
@@ -39,12 +43,25 @@ void surf(inout vec3 col,inout float rough,inout float metal,inout vec3 glow,ino
     float layer=uKind[st].x;
     if(id==0){col=texture(tWall,vec3(vU,layer)).rgb*uTint[st]*uPaint[pt];bump=texture(tWallN,vec3(vU,layer)).xyz*2.-1.;rough=uKind[st].z;}
     else if(id==3){col=vec3(.09,.10,.11);rough=.38;metal=.85;}
-    else if(id==4){col=texture(tWall,vec3(vU,4.)).rgb*.8;rough=.95;}
+    else if(id==4){col=texture(tWall,vec3(vU,4.)).rgb*.8;rough=.95;
+      #if SEA
+        col=mix(col,vec3(.62,.55,.45),.65);
+      #endif
+    }
     else{col=texture(tWall,vec3(vU,0.)).rgb*.62;bump=texture(tWallN,vec3(vU,0.)).xyz*2.-1.;rough=.85;}
     col*=grime;
+    #if NIGHT
+      if(mask==0&&inst.z<.3){vec3 tube=neon(float(st+pt*3));float by=floorNo*.37+inst.w;
+        if((trim&1)!=0)glow+=tube*smoothstep(1.72,1.9,min(lp.x,lp.z))*1.9;
+        if((trim&2)!=0&&lp.y>1.45)glow+=tube*1.9*smoothstep(1.45,1.6,lp.y)*(ln.y>.5?smoothstep(1.62,1.72,(trim&1)!=0?max(lp.x,lp.z):lp.z):1.);
+        if(floorNo<.5&&lp.y>.95&&max(lp.x,lp.z)>1.6){float sg=h13(vec3(floor(vW.x*.125),floor(vW.z*.125),3.));vec2 w=vec2((abs(ln.x)>.5?lp.z:lp.x)+sg*30.,lp.y);float bars=step(.32,n2(vec2(floor(w.x*2.2)*.13,sg)))*step(1.15,lp.y)*step(lp.y,1.75);glow+=neon(floor(sg*41.))*(.22+bars*1.5)*step(.25,sg);}}
+    #endif
     if(mask>0){float b=smoothstep(.55,0.,edge);col=mix(col,texture(tWall,vec3(vU*2.,0.)).rgb*.62,b);rough=mix(rough,1.,b);metal*=1.-b;}
     col*=mix(1.,.13,clamp(inst.z,0.,1.)*(.5+.5*n3(vW*.7+40.)));
     occ=mix(.62,1.,smoothstep(1.35,1.95,max(abs(lp.z),abs(lp.x))));
+    #if SNOW
+      if(ln.y>.6&&mask==0&&(id==4||max(lp.x,lp.z)>1.75||n3(vW*.9)>.62)){float s=n3(vW*.8);col=vec3(.80,.86,.95)*(.85+.15*s);rough=.85;metal=0.;occ=1.;bump=vec3((s-.5)*.5,(n3(vW*.8+7.)-.5)*.5,1.);}
+    #endif
   }
   if(inst.z<-.5){float k=n3(vW*1.7);col=vec3(.42,.70,.90)*(.55+.6*k);rough=.1;metal=0.;glow=vec3(.03,.09,.15);mirror=.35;bump=vec3((k-.5)*.6,(n3(vW*1.7+9.)-.5)*.6,1.);}
 }`;
@@ -70,32 +87,45 @@ const KINDS={ // floors, building styles, how the land is shared out
   garden:{style:[3,5,10,11,1],h:r=>r.range(2,4.4)+(r()<.1?12:0),lots:[10,10,10,7,10]}};
 const LOTS=[[[1,1,7,7]],[[1,1,7,7]],[[0,0,9,9]],[[0,0,9,4],[0,5,4,4],[5,5,4,4]],[[0,0,4,9],[5,0,4,4],[5,5,4,4]],[[0,0,9,4],[0,5,9,4]],[[0,0,5,5],[6,0,3,5],[0,6,5,3],[6,6,3,3]],[[0,0,4,4],[5,0,4,4],[0,5,4,4],[5,5,4,4]],[[0,0,4,4],[5,0,4,4],[0,5,4,4],[5,5,4,4]],
   [[0,0,3,4],[3,0,3,4],[6,0,3,4],[0,5,3,4],[3,5,3,4],[6,5,3,4]],[[0,0,3,3],[6,0,3,3],[0,6,3,3],[6,6,3,3],[3,3,3,3]]];
-const NAMES={core:['Downtown','Bank Street','Tower Hill','Glass Mile','High Point','Skyline Row','Summit Square','Exchange','Crown Plaza','Silver Heights','Steelgate','Cloud Corner'],
+if(TOWN.kinds)for(const k in KINDS)KINDS[k]=TOWN.kinds[k];
+const NAMES=TOWN.names||{core:['Downtown','Bank Street','Tower Hill','Glass Mile','High Point','Skyline Row','Summit Square','Exchange','Crown Plaza','Silver Heights','Steelgate','Cloud Corner'],
   mid:['Midtown','Station Cross','Market Row','Kingsway','Union Square','Theater District','Riverside','Canal Street','Westgate','Eastgate','Civic Center','Arcade','Bridge End','Museum Mile','Lincoln Square','Parkside','Grand Avenue','Fountain Court','Hotel Row','Clock Tower','Northgate','Southgate','Orchestra Hall','Library Square'],
   old:['Old Town','Brick Lane','Baker Street','Lantern Alley','Cobble Hill','Printers Row','Chimney Corner','Mill End','Tailor Square','Bell Yard','Cooper Lane','Copper Kettle','Fiddlers Green','Candle Court','Saddlers Row','Weavers Field'],
   dock:['Dockyards','Freight Yard','Warehouse Row','Iron Wharf','Crane Side','Container Port','Foundry','Timber Yard','Pier Nine','Cold Store','Rail Depot','Salt Works','Rope Walk','Boiler Works','Shipwright','Scrap Alley'],
   garden:['Garden Heights','Maple Grove','Sunny Side','Willow Bend','Rose Hill','Oak Park','Cherry Blossom','Meadow Lane','Apple Orchard','Birch Wood','Duck Pond','Honey Hill','Picnic Green','Clover Field','Robin Nest','Tulip Terrace']};
-export const MARKS={pyramid:'the Great Pyramid',twins:'the Twin Towers',arch:'the Giant Arch',stadium:'the Stadium',spire:'the Needle'};
+export const MARKS={pyramid:'the Great Pyramid',twins:'the Twin Towers',arch:'the Giant Arch',stadium:'the Stadium',spire:'the Needle',hotel:'the Grand Hotel',castle:'the Giant Sand Castle',light:'the Lighthouse',keep:'Frost Castle',ice:'the Ice Palace',clock:'the Clock Tower',robot:'the Giant Robot',gate:'the Neon Gate'};
+
 // a whole building seen from far away: one block with painted windows
-const BLOCKV=/*glsl*/`{lp=vec3((P.x+.5)*iA.z,P.y*(iB.x-iM),(P.z+.5)*iA.w);ln=N;inst=iB;P=vec3(iA.x+(P.x)*iA.z,iM+P.y*(iB.x-iM),iA.y+P.z*iA.w);}`;
+const BLOCKV=/*glsl*/`{lp=vec3((P.x+.5)*iA.z,P.y*(iB.x-iM),(P.z+.5)*iA.w);ln=N;size=vec3(iA.z,iB.x-iM,iA.w);inst=iB;P=vec3(iA.x+(P.x)*iA.z,iM+P.y*(iB.x-iM),iA.y+P.z*iA.w);}`;
 const BLOCKF=/*glsl*/`
 uniform highp sampler2DArray tWall;uniform vec3 uTint[13],uGlass[13],uPaint[6];uniform vec4 uKind[13];uniform float uType[13];
 void surf(inout vec3 col,inout float rough,inout float metal,inout vec3 glow,inout float occ,inout vec3 bump,inout float mirror,inout vec2 suv){
   int st=int(mod(inst.w,16.)+.5),pt=int(inst.w/16.);
-  if(ln.y>.5){col=texture(tWall,vec3(vW.xz*.25,4.)).rgb*.62;rough=.95;return;}
+  if(ln.y>.5){col=texture(tWall,vec3(vW.xz*.25,4.)).rgb*.62;rough=.95;
+    #if SNOW
+      col=vec3(.80,.86,.95)*(.85+.15*n3(vW*.8));
+    #elif SEA
+      col=mix(col,vec3(.62,.55,.45),.65);
+    #endif
+    return;}
   vec2 p=vec2(abs(ln.x)>.5?lp.z:lp.x,lp.y)/4.,f=fract(p),w=fwidth(p);bool sheet=uType[st]==2.;vec2 a=sheet?vec2(.05,.14):vec2(.22,.27),b=sheet?vec2(.95,.98):vec2(.78,.84);
   vec2 e=max(w,.02);vec2 in2=smoothstep(a-e,a+e,f)*(1.-smoothstep(b-e,b+e,f));vec2 avg=b-a;in2=mix(in2,avg,smoothstep(.25,.7,w));float win=in2.x*in2.y*step(1.,lp.y*.25+.35);
   float grime=mix(.72,1.06,n3(vW*vec3(.11,.035,.11)+60.));col=texture(tWall,vec3(p,uKind[st].x)).rgb*uTint[st]*uPaint[pt]*grime;rough=uKind[st].z;
   float seed=h13(vec3(floor(p),inst.y*90.+ln.x*3.+ln.z*7.));vec3 g=uGlass[st];col=mix(col,g*1.6+.012,win);metal=win*.6;rough=mix(rough,.16,win);occ=mix(1.,.8,win);
   glow=mix(vec3(1.,.72,.42),vec3(.85,.93,1.),step(.6,fract(seed*13.)))*step(1.-uKind[st].y,seed)*win*.3*(1.-smoothstep(.3,1.2,max(w.x,w.y))*.55);
+  #if NIGHT
+    glow*=1.9;if(fract(seed*31.)>.72)glow*=neon(floor(seed*577.))*1.5+.06;float wide=max(w.x,w.y)*4.,along=abs(ln.x)>.5?min(lp.z,size.z-lp.z):min(lp.x,size.x-lp.x);
+    glow+=neon(float(st+pt*3))*1.7*max(1.-smoothstep(.25,.35+wide,along),1.-smoothstep(.55,.65+wide,size.y-lp.y))*mix(1.,.55,smoothstep(1.,6.,wide));
+  #endif
 }`;
 
+const FORT=h=>{const w=Math.round(h*.4),t=Math.round(h*.7);return[[0,0,9,9,1],[0,0,9,1,w],[0,8,9,1,w],[0,0,1,9,w],[8,0,1,9,w],[0,0,2,2,t],[7,0,2,2,t],[0,7,2,2,t],[7,7,2,2,t],[2,2,5,5,w+1],[3,3,3,3,h]]};
 export class City{
   constructor(scene){
     this.scene=scene;this.root=new THREE.Group();scene.add(this.root);this.builds=[];this.blocks=[];this.hoods=[];this.sections=[];this.wait=new Set();this.total=0;this.gone=0;this.dirty=true;this.castDirty=true;this.mapsDue=0;this.rect=null;this.sky=null;this.fx=null;this.onFall=null;this.onKill=null;this.street=null;
     const un={tWall:{value:TEX.walls},tWallN:{value:TEX.wallsN},uTint:{value:STYLES.map(s=>new THREE.Vector3(...lin(s[1])))},uGlass:{value:STYLES.map(s=>new THREE.Vector3(...lin(s[3])))},uKind:{value:STYLES.map(s=>new THREE.Vector4(s[0],s[4],ROUGH[s[0]],0))},uType:{value:STYLES.map(s=>s[2])},uPaint:{value:PAINTS.map(p=>new THREE.Vector3(...lin(p)))}};
     const make=b=>surface({name:'building'+b,vert:VERT.replace('flat varying','attribute float iM;flat varying float iMask;flat varying'),varying:'',body:BODY.replace('inst=iB;','inst=iB;iMask=iM;'),frag:'varying vec3 vId,lp,ln,lcam;varying vec2 vU;flat varying vec4 inst;flat varying float iMask;\n'+FRAG,uniforms:un,defines:{BROKEN:b}});
-    this.whole=make(0);this.open=make(1);this.block=surface({name:'block',depth:false,vert:'attribute vec4 iA,iB;attribute float iM;varying vec3 lp;flat varying vec3 ln;flat varying vec4 inst;',body:BLOCKV,frag:'varying vec3 lp;flat varying vec3 ln;flat varying vec4 inst;\n'+BLOCKF,uniforms:un});
+    this.whole=make(0);this.open=make(1);this.block=surface({name:'block',depth:false,vert:'attribute vec4 iA,iB;attribute float iM;varying vec3 lp;flat varying vec3 ln,size;flat varying vec4 inst;',body:BLOCKV,frag:'varying vec3 lp;flat varying vec3 ln,size;flat varying vec4 inst;\n'+BLOCKF,uniforms:un});
     const bg=new THREE.BoxGeometry(1,1,1).translate(0,.5,0),ix=[...bg.index.array];ix.splice(18,6);bg.setIndex(ix);this.cube=bg; // no underside
     this.sets=new Map();this.shSets=new Map();this.frus=new THREE.Frustum();this.last=V(1e9,0,0);this.lastC=V(1e9,0,0);this.pv=new THREE.Matrix4();this.seen=0;this.vis=[];this.camera=null;
   }
@@ -112,18 +142,22 @@ export class City{
     const near=this.hoods.slice().sort((a,b)=>Math.hypot(a.x-mid,a.z-mid)-Math.hypot(b.x-mid,b.z-mid)),used={};for(const h of near){const l=names[h.type],i=used[h.type]=(used[h.type]??-1)+1;h.name=l[i%l.length]+(i>=l.length?[' North',' South',' East',' West'][(i/l.length|0)-1&3]:'')}
     for(let bz=0;bz<n;bz++)for(let bx=0;bx<n;bx++){const hood=this.hoods[(bz/HOOD|0)*m+(bx/HOOD|0)],K=KINDS[hood.type],k={i:this.blocks.length,bx,bz,hood,builds:[],park:false,mark:null,items:null,top:0,x:this.wx(STREET+bx*PITCH+4),z:this.wz(STREET+bz*PITCH+4)};this.blocks.push(k);hood.blocks.push(k);
       const inner=bx%HOOD===1+(hood.id%2)&&bz%HOOD===1+((hood.id>>1)%2),clear=bx===n/2&&Math.abs(bz-n/2-4)<4;
+      if(TOWN.sea){const e=coast(k.z);if(k.x+28>e-42){k.shore=k.x-30>e?2:1;k.park=true;k.box=new THREE.Box3(V(k.x-26,0,k.z-26),V(k.x+26,26,k.z+26));continue}}
       if(r()<(hood.type==='garden'?.12:hood.type==='dock'?.02:.07)&&!inner){k.park=true}
-      else if(inner&&r()<.62&&!clear){const t=hood.type==='core'?r.pick(['spire','twins','pyramid','arch']):hood.type==='mid'?r.pick(['arch','twins','stadium','spire']):r.pick(['stadium','pyramid','stadium','arch']);k.mark=t;const h={pyramid:16+r.int(8),twins:24+r.int(12),arch:15+r.int(7),stadium:5,spire:28+r.int(9)}[t];this.plan({x0:STREET+bx*PITCH,z0:STREET+bz*PITCH,w:9,d:9,h,mark:t,style:{pyramid:9,twins:6,arch:3,stadium:0,spire:8}[t]},k)}
-      else for(const l of LOTS[r.pick(K.lots)]){const b={x0:STREET+bx*PITCH+l[0],z0:STREET+bz*PITCH+l[1],w:l[2],d:l[3]};if(hood.type==='garden'&&l[0]===3&&r()<.75)continue;b.h=clamp(Math.floor(K.h(r)),2,38);if(b.w<5&&b.d<5)b.h=Math.min(b.h,26);b.style=K.style?r.pick(K.style):r.int(13);if(b.h>19)b.style=[0,2,6,8,4,9,10,12,5][r.int(9)];this.plan(b,k)}
+      else if(inner&&r()<.62&&!clear){const t=TOWN.marks?r.pick(TOWN.marks[hood.type]||TOWN.marks.other):hood.type==='core'?r.pick(['spire','twins','pyramid','arch']):hood.type==='mid'?r.pick(['arch','twins','stadium','spire']):r.pick(['stadium','pyramid','stadium','arch']);k.mark=t;const h={pyramid:16+r.int(8),twins:24+r.int(12),arch:15+r.int(7),stadium:5,spire:28+r.int(9)}[t]??{hotel:15,castle:13,light:14,keep:12,ice:15,clock:16,robot:24,gate:20}[t]+r.int(5);this.plan({x0:STREET+bx*PITCH,z0:STREET+bz*PITCH,w:9,d:9,h,mark:t,style:{pyramid:9,twins:6,arch:3,stadium:0,spire:8,hotel:6,castle:12,light:0,keep:12,ice:11,clock:4,robot:12,gate:0}[t]},k)}
+      else for(const l of LOTS[r.pick(K.lots)]){const b={x0:STREET+bx*PITCH+l[0],z0:STREET+bz*PITCH+l[1],w:l[2],d:l[3]};if(hood.type==='garden'&&l[0]===3&&r()<.75)continue;b.h=clamp(Math.floor(K.h(r)),2,38);if(b.w<5&&b.d<5)b.h=Math.min(b.h,26);b.style=K.style?r.pick(K.style):r.int(13);if(b.h>(TOWN.tall?14:19))b.style=r.pick(TOWN.tall||[0,2,6,8,4,9,10,12,5]);this.plan(b,k)}
       const x=k.x,z=k.z;k.box=new THREE.Box3(V(x-26,0,z-26),V(x+26,Math.max(k.top*S+6,16),z+26))}
     this.maps(true);
   }
-  markShape(b){const h=b.h;b.boxes={pyramid:[[0,0,9,9,Math.round(h*.22)],[1,1,7,7,Math.round(h*.45)],[2,2,5,5,Math.round(h*.7)],[3,3,3,3,h]],twins:[[0,0,9,9,3],[0,0,4,4,h],[5,5,4,4,h-2],[3,3,3,3,Math.round(h*.62),Math.round(h*.62)-3]],arch:[[0,0,3,9,h],[6,0,3,9,h],[0,0,9,9,h,h-4]],stadium:[[0,0,9,2,5],[0,7,9,2,5],[0,2,2,5,4],[7,2,2,5,4]],spire:[[1,1,7,7,Math.round(h*.3)],[2,2,5,5,Math.round(h*.6)],[3,3,3,3,Math.round(h*.84)],[4,4,1,1,h]]}[b.mark]}
+  markShape(b){const h=b.h;b.boxes={pyramid:[[0,0,9,9,Math.round(h*.22)],[1,1,7,7,Math.round(h*.45)],[2,2,5,5,Math.round(h*.7)],[3,3,3,3,h]],twins:[[0,0,9,9,3],[0,0,4,4,h],[5,5,4,4,h-2],[3,3,3,3,Math.round(h*.62),Math.round(h*.62)-3]],arch:[[0,0,3,9,h],[6,0,3,9,h],[0,0,9,9,h,h-4]],stadium:[[0,0,9,2,5],[0,7,9,2,5],[0,2,2,5,4],[7,2,2,5,4]],spire:[[1,1,7,7,Math.round(h*.3)],[2,2,5,5,Math.round(h*.6)],[3,3,3,3,Math.round(h*.84)],[4,4,1,1,h]],
+    hotel:[[0,0,9,9,3],[0,3,9,3,h],[3,0,3,9,h-3]],castle:FORT(h),keep:FORT(h),light:[[1,1,7,7,1],[2,2,5,5,3],[3,3,3,3,h]],ice:[[0,0,9,9,2],[1,1,7,7,Math.round(h*.4)],[1,1,2,2,Math.round(h*.75)],[6,1,2,2,Math.round(h*.6)],[1,6,2,2,Math.round(h*.55)],[6,6,2,2,Math.round(h*.8)],[3,3,3,3,h]],
+    clock:[[0,0,9,9,2],[1,1,7,7,4],[3,3,3,3,h],[2,2,5,5,h-1,h-5]],gate:[[0,0,2,9,h],[7,0,2,9,h],[0,1,9,7,h-2,h-5],[0,3,9,3,h-7,h-8]],
+    robot:(u=>[[1,3,3,4,u(.4)],[5,3,3,4,u(.4)],[1,3,7,4,u(.8),u(.38)],[0,4,1,2,u(.76),u(.3)],[8,4,1,2,u(.76),u(.3)],[0,1,1,5,u(.45),u(.35)],[8,1,1,5,u(.45),u(.35)],[3,3,3,3,h,u(.8)]])(v=>Math.round(h*v))}[b.mark]}
   plan(b,k){
     const r=this.r,{w,d,h}=b;if(b.mark)this.markShape(b);else this.shape(b);b.paint=b.mark?0:r.int(6);b.id=this.builds.length;b.block=k;b.hood=k.hood;b.seed=r()*1e9|0;b.rnd0=r();this.builds.push(b);k.builds.push(b);k.top=Math.max(k.top,h);b.area=w*d;b.alive=null;b.due=-1;b.broken=false;b.falling=false;b.rects=null;b.hang=null;b.hollow=b.boxes.some(q=>q[5]);
     let n=0;for(let z=0;z<d;z++)for(let x=0;x<w;x++){let t=0;for(const q of b.boxes)if(x>=q[0]&&z>=q[1]&&x<q[0]+q[2]&&z<q[1]+q[3]){t=Math.max(t,q[4])}if(b.hollow)for(let y=0;y<t;y++)n+=this.inside(b,x,y,z)?1:0;else n+=t;const c=(b.z0+z)*this.nx+b.x0+x;this.H[c]=t;this.colB[c]=b.id}
     b.left=b.cells=n;this.total+=n;k.hood.total+=n;b.cx=this.wx(b.x0+(w-1)*.5);b.cz=this.wz(b.z0+(d-1)*.5);b.rad=Math.hypot(w,d)*S*.5;b.code=b.style+b.paint*16;b.type=STYLES[b.style][2];
-    const t=lin(STYLES[b.style][1]),p=lin(PAINTS[b.paint]),kk=STYLES[b.style][2]===2?.10:[.38,.28,.32,.62][STYLES[b.style][0]];b.tone=t.map((c,i)=>Math.sqrt(clamp(c*p[i]*kk,0,1))*255);
+    const t=lin(STYLES[b.style][1]),p=lin(PAINTS[b.paint]),kk=STYLES[b.style][2]===2?.10:[.38,.28,.32,.62][STYLES[b.style][0]];b.tone=t.map((c,i)=>Math.sqrt(clamp(c*p[i]*kk,0,1))*255);if(TOWN.night)b.tone=NEON[(b.style+b.paint*3)%6].map(c=>Math.sqrt(c)*255);
   }
   inside(b,x,y,z){return b.boxes.some(q=>y<q[4]&&y>=(q[5]||0)&&x>=q[0]&&z>=q[1]&&x<q[0]+q[2]&&z<q[1]+q[3])}
   wake(b){ // work out the pieces, the first time they are needed
@@ -133,7 +167,8 @@ export class City{
     b.orig=b.alive.slice();b.list=[];
     for(let j=0;j<n;j++){if(!b.alive[j])continue;const x=j%w,y=j/b.area|0,z=(j/w|0)%d,o=[this.gap(b,x+1,y,z),this.gap(b,x-1,y,z),this.gap(b,x,y,z+1),this.gap(b,x,y,z-1)];let s=0,q=0;
       if(o[2]&&o[0])s=2;else if(o[0]&&o[3]){s=2;q=1}else if(o[3]&&o[1]){s=2;q=2}else if(o[1]&&o[2]){s=2;q=3}else if(o[2])s=1;else if(o[0]){s=1;q=1}else if(o[3]){s=1;q=2}else if(o[1]){s=1;q=3}
-      const zone=y===h-1||this.gap(b,x,y+1,z)?1:y===0?2:0;b.kind[j]=zone*3+s;b.rot[j]=q;if(s>0||zone===1||(y>0&&this.gap(b,x,y-1,z))){b.shown[j]=1;b.list.push(j)}}
+      const zone=y===h-1||this.gap(b,x,y+1,z)?1:y===0?2:0;b.kind[j]=zone*3+s;b.rot[j]=q;if(s>0||zone===1||(y>0&&this.gap(b,x,y-1,z))){b.shown[j]=1;b.list.push(j)}
+      if(TOWN.night&&b.lit!==false)b.mask[j]=(s===2?64:0)+(zone===1&&s>0?128:0)}
   }
   shape(b){
     const {w,d,h}=b,r=this.r,big=w>=7&&d>=7,part=(lo,hi)=>clamp(Math.round(h*r.range(lo,hi)),1,h);b.boxes=[[0,0,w,d,h]];

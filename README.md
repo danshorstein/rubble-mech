@@ -1,6 +1,6 @@
 # Rubble Mech
 
-A 3D smash-the-city game in the browser. Pilot four giant mechs, knock down 3,000 buildings, and earn coins for silly weapons.
+A 3D smash-the-city game in the browser. Pilot four giant mechs through four cities (Downtown, Beach, Snow Town, Neon Night), knock down thousands of buildings, and earn coins for silly weapons.
 
 **Play:** https://danshorstein.github.io/rubble-mech/
 

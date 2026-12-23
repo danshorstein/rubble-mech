@@ -1,8 +1,9 @@
 // Smoke, fire, sparks, flying concrete, rubble and camera shake. Particles are worked out entirely on the graphics chip.
-import {THREE,V,r3,rr,rnd,clamp,TAU,Q,G,U,TEX,surface,SUN,phone} from './core.js';
+import {THREE,V,r3,rr,rnd,clamp,TAU,Q,G,U,TEX,surface,SUN,TOWN,phone} from './core.js';import {depth} from './themes.js';
 const MOVE=/*glsl*/`
 attribute vec4 pA,pB,pC,pD;uniform float uTime; // place+start, speed+life, colour+size, growth lift drag seed
 vec3 flyTo(float t){vec3 a=vec3(0.,pD.y,0.);float k=max(pD.z,.02);float e=exp(-k*t);return pA.xyz+a/k*t+(pB.xyz-a/k)*(1.-e)/k;}`;
+const g3=new THREE.Vector3();
 class Pool{
   constructor(scene,geo,mat,n,order){this.max=n;this.i=0;this.lo=n;this.hi=0;const g=new THREE.InstancedBufferGeometry();g.index=geo.index;for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);
     this.a=new Float32Array(n*16);for(let i=0;i<n;i++)this.a[i*16+3]=-999;const b=this.b=new THREE.InstancedInterleavedBuffer(this.a,16);b.setUsage(THREE.DynamicDrawUsage);['pA','pB','pC','pD'].forEach((k,i)=>g.setAttribute(k,new THREE.InterleavedBufferAttribute(b,4,i*4)));
@@ -27,7 +28,7 @@ P=P*c+cross(k,P)*s+k*dot(k,P)*(1.-c);N=N*c+cross(k,N)*s+k*dot(k,N)*(1.-c);vec3 w
 export class Fx{
   constructor(scene,sfx){
     this.scene=scene;this.sfx=sfx;this.shake=0;this.city=null;this.cam=null;this.burning=[];const k=Q.puffs,quad=new THREE.PlaneGeometry(2,2);
-    const sun=new THREE.Color(1,.72,.45),sky=new THREE.Color(.34,.34,.37);
+    const sun=new THREE.Color(...TOWN.puff[0]),sky=new THREE.Color(...TOWN.puff[1]);
     this.dust=new Pool(scene,quad,puffMat(0,sun,sky),Math.round(520*k),10);this.smoke=new Pool(scene,quad,puffMat(0,sun,sky),Math.round(280*k),11);this.fire=new Pool(scene,quad,puffMat(1,sun,sky),Math.round(220*k),12);
     const bits=(name,frag)=>surface({name,vert:MOVE.replace('uniform float uTime;','')+'varying vec3 vT;varying float vAge;varying vec2 vU;',body:'vU=uv;'+TUMBLE,frag:'varying vec3 vT;varying float vAge;varying vec2 vU;uniform sampler2D tMap;\nvoid surf(inout vec3 col,inout float rough,inout float metal,inout vec3 glow,inout float occ,inout vec3 bump,inout float mirror,inout vec2 suv){'+frag+'}',uniforms:{tMap:{value:TEX.cracked_c}},depth:false});
     this.shard=new Pool(scene,G.shard,bits('shard','col=texture2D(tMap,vU).rgb*vT;rough=.95;'),Math.round(900*k),0);
@@ -44,7 +45,7 @@ export class Fx{
     this.heaps=new THREE.InstancedMesh(G.heap,heap,240);this.heaps.count=0;this.heaps.castShadow=this.heaps.receiveShadow=true;this.heaps.frustumCulled=false;scene.add(this.heaps);this.hi=-1;
     this.mt=new THREE.Matrix4();this.sc=V();this.dq=new THREE.Quaternion();
   }
-  emit(g,p,v,size,c,life,grow=1,lift=0,drag=1){g.add(p,v,size,c,life,grow,lift,drag)}
+  emit(g,p,v,size,c,life,grow=1,lift=0,drag=1){if(g===this.dust){if(TOWN.sea){if(p.y<5&&depth(p.x,p.z)>0){c=[.85,.95,1];life*=.6}}else if(TOWN.snow&&p.y<4)c=[.92,.95,1]}g.add(p,v,size,c,life,grow,lift,drag)}
   flash(p,power,reach=45,c=[1,.55,.22],life=.5){this.flashes.push({p:p.clone(),power,reach,c,life,t:life});if(this.flashes.length>6)this.flashes.shift()}
   quake(p,a){const d=this.cam?p.distanceTo(this.cam.position):50;this.shake=Math.min(1,this.shake+a*clamp(1.25-d/170,.08,1))}
   throw(p,v,s){const i=this.ri=(this.ri+1)%this.N,r=this.rocks[i];r.p.copy(p);r.v.copy(v);r.s=s;r.w=rr(2,8);r.ax.copy(r3(1)).normalize();r.q.setFromAxisAngle(r.ax,rnd()*TAU);r.on=true;const m=this.rm[i%3];m.count=Math.max(m.count,(i/3|0)+1)}
@@ -54,7 +55,8 @@ export class Fx{
     if(rnd()<.5)this.emit(this.glass,r3(2).add(p),r3(9).add(push),rr(.6,1.6),[1,1,1],2.5,0,-15,.2);
     if(rnd()<.6*Q.puffs+.1)this.emit(this.dust,p,r3(3).addScaledVector(push,.5),rr(2.5,4),[.68,.61,.53],rr(2.5,5),1.8,.5,1.1);
   }
-  boom(p,size){const k=Q.puffs;this.flash(p,26*size,38+22*size);this.quake(p,.42*size);this.sfx.play('boom',p,2+size*3,1.25-size*.25);
+  splash(p,s){for(let i=0;i<(14+16*s)*Q.puffs;i++){const a=rnd()*TAU,w=rr(1,7)*s;g3.set(Math.cos(a)*w,rr(9,24)*s,Math.sin(a)*w);this.emit(this.dust,V(p.x+Math.cos(a)*s*2,.4,p.z+Math.sin(a)*s*2),g3,rr(.9,2.2)*s,[.85,.95,1],rr(.9,1.9),1.3,-17,.5)}this.sfx.play('splash',p,2+s*4,1.25-s*.2,.12)}
+  boom(p,size){const k=Q.puffs;if(TOWN.sea&&p.y<9&&depth(p.x,p.z)>.4)this.splash(p,1+size);this.flash(p,26*size,38+22*size);this.quake(p,.42*size);this.sfx.play('boom',p,2+size*3,1.25-size*.25);
     for(let i=0;i<(9+7*size)*k;i++)this.emit(this.fire,r3(1.2*size).add(p),r3(11*size).add(V(0,3,0)),rr(2,3.8)*size,[.3,.27,.25],rr(.6,1.5),1.5,3,2.6);
     for(let i=0;i<(6+5*size)*k;i++)this.emit(this.smoke,r3(2*size).add(p),r3(6*size).add(V(0,5,0)),rr(2,3.6)*size,[.16,.15,.15],rr(2.5,5.5),2,1.6,1.3);
     for(let i=0;i<24*size*k;i++)this.emit(this.spark,p,r3(34).add(V(0,10,0)),rr(.6,1.6),[1,.55,.18],rr(.5,1.6),0,-20,.6);

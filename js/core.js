@@ -1,6 +1,6 @@
 // Shared pieces: settings, maths, loading, and the lighting every surface uses.
-import * as THREE from 'three';
-export {THREE};
+import * as THREE from 'three';import {TOWN,NEON,COAST} from './themes.js';
+export {THREE,TOWN};
 export const S=4,BLOCK=9,STREET=5,PITCH=14;
 export const clamp=(x,a,b)=>x<a?a:x>b?b:x,lerp=(a,b,t)=>a+(b-a)*t,toward=(a,b,s)=>a<b?Math.min(b,a+s):Math.max(b,a-s);
 export const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
@@ -17,14 +17,20 @@ export const LEVELS={
   High:{near:200,items:190,soft:4,px:1600e3,msaa:4,shadow:2048,range:62,lod:60,trace:16,rays:14,puffs:1,rocks:300,tex:1024}};
 export const Q={...LEVELS[phone?'Medium':'High'],name:phone?'Medium':'High'};
 
-export const SUN=V(.52,0,-.85).normalize().multiplyScalar(Math.cos(17*Math.PI/180)).setY(Math.sin(17*Math.PI/180));
+export const SUN=V(.52,0,-.85).normalize().multiplyScalar(Math.cos(TOWN.up*Math.PI/180)).setY(Math.sin(TOWN.up*Math.PI/180));
 export const U={ // shared by every material
   uTime:{value:0},uSun:{value:SUN},uGrid:{value:new THREE.Vector2(47,75)},
   tHigh:{near:200,items:190,soft:4,value:null},tSky:{value:null},tShade:{value:null},tNoise:{value:null},
   uNear:{value:new THREE.Vector3()},uRange:{value:50},
-  uFog:{value:new THREE.Color(.60,.60,.68)},uHaze:{value:new THREE.Color(1.9,1.4,1.0)},uDense:{value:.0018},uFlash:{value:new THREE.Vector4()},uFlashC:{value:new THREE.Color()}};
+  uFog:{value:new THREE.Color(...TOWN.fog)},uHaze:{value:new THREE.Color(...TOWN.haze)},uDense:{value:TOWN.dense},tLamp:{value:null},uFlash:{value:new THREE.Vector4()},uFlashC:{value:new THREE.Color()}};
 
-const COMMON=/*glsl*/`
+const v3=a=>'vec3('+a.map(x=>x.toFixed(4)).join()+')';
+export const FLAGS=`
+#define SNOW ${TOWN.snow?1:0}
+#define SEA ${TOWN.sea?1:0}
+#define NIGHT ${TOWN.night?1:0}
+`;
+const COMMON=FLAGS+/*glsl*/`
 uniform float uTime,uDense,uRange; uniform vec3 uSun,uNear,uFog,uHaze,uFlashC; uniform vec4 uFlash; uniform vec2 uGrid; uniform sampler2D tHigh,tSky,tShade,tNoise;
 varying vec3 vW;
 float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -32,6 +38,25 @@ float n2(vec2 p){return texture2D(tNoise,p).r;}
 // soft lumps in 3D out of one 2D picture of noise: green holds the slice above
 float n3(vec3 p){float z=floor(p.z),f=p.z-z;f=f*f*(3.-2.*f);vec2 u=floor(p.xy),w=p.xy-u;u+=w*w*(3.-2.*w)+z*vec2(37.,17.)+.5;vec2 t=textureLod(tNoise,u/256.,0.).ba;return mix(t.x,t.y,f);}
 vec2 gridOf(vec3 p){return (p.xz/4.+uGrid*.5)/uGrid;}
+#if SEA
+${COAST}
+#endif
+#if NIGHT
+uniform sampler2D tLamp;
+vec3 neon(float i){int k=int(mod(i,6.));return ${NEON.slice(0,5).map((c,i)=>`k==${i}?${v3(c)}:`).join('')}${v3(NEON[5])};}
+// street lamps stand in the same spots round every block, so their light can be worked out from the place alone. A picture with one
+// number per block remembers which of its eight lamps are still standing
+float lampAt(vec3 p,vec3 n,vec2 mid,vec2 at,float bit){vec4 on=texture2D(tLamp,(mid+.5)*14./(uGrid-5.));if(mid.x<0.||mid.y<0.||mid.x*14.+5.>=uGrid.x||mid.y*14.+5.>=uGrid.y||mod(floor(on.r*255.+.5)/exp2(bit),2.)<1.)return 0.;
+  vec3 l=vec3(at.x,7.2,at.y)-p;float d=length(l);return (dot(n,l)/d*.75+.25)*smoothstep(-.1,.75,l.y/d)*smoothstep(21.,3.,d)*26./(d*d+12.);}
+vec3 lamps(vec3 p,vec3 n){if(p.y>26.)return vec3(0.);vec2 b=((p.xz/4.+uGrid*.5-.5)-9.)/14.,m=floor(b+.5),r=(b-m)*56.;vec2 s=vec2(r.x<0.?-1.:1.,r.y<0.?-1.:1.);vec3 q=vec3(r.x,p.y,r.y);float o=0.;
+  // sides in order: +z, +x, -z, -x. On each, bit 0 is the lamp at -13 along that side
+  o+=lampAt(q,n,m,vec2(s.x*13.,s.y*23.),(s.y>0.?0.:4.)+(s.x*s.y>0.?1.:0.));
+  o+=lampAt(q,n,m,vec2(s.x*23.,s.y*13.),(s.x>0.?2.:6.)+(s.x*s.y>0.?0.:1.));
+  o+=lampAt(q,n,m+vec2(0.,s.y),vec2(s.x*13.,s.y*33.),(s.y>0.?4.:0.)+(s.x*s.y>0.?0.:1.));
+  o+=lampAt(q,n,m+vec2(s.x,0.),vec2(s.x*33.,s.y*13.),(s.x>0.?6.:2.)+(s.x*s.y>0.?1.:0.));
+  return vec3(1.,.72,.42)*o*3.2;}
+vec3 neonAir(vec3 p){float a=n2(p.xz*.0031),b=n2(p.xz*.0031+.37);return (mix(vec3(.95,.10,.55),vec3(.08,.45,1.),smoothstep(.35,.65,a))+vec3(.35,.05,.5)*b)*exp(-max(p.y,0.)/22.)*.34;}
+#endif
 float inTown(vec2 g){return step(0.,g.x)*step(g.x,1.)*step(0.,g.y)*step(g.y,1.);}
 // how much open sky a point in the streets can see
 float openSky(vec3 p){vec2 g=gridOf(p);vec3 a=texture2D(tSky,clamp(g,0.,1.)).rgb;float y=clamp(p.y/26.,0.,2.);float v=y<1.?mix(a.r,a.g,y):mix(a.g,a.b,y-1.);v=mix(v,1.,smoothstep(52.,120.,p.y));vec2 o=max(abs(g-.5)-.5,0.)*uGrid*4.;return mix(v,max(v,.75),clamp((o.x+o.y)/40.,0.,1.));}
@@ -50,8 +75,14 @@ vec4 cityHit(vec3 o,vec3 d){
     if(y<h.a*160.){
       vec3 q=o+d*t;vec2 f=vec2(abs(n.x)>.5?q.z:q.x,q.y)/4.;vec2 c=fract(f);float win=smoothstep(.10,.16,c.x)*smoothstep(.10,.16,1.-c.x)*smoothstep(.22,.30,c.y)*smoothstep(.04,.10,1.-c.y);
       float lit=step(.80,h13(vec3(floor(f),h.r*40.)));float open=.35+.65*clamp(q.y/70.,0.,1.);float sun=max(dot(n,uSun),0.)*farSun(q+n*3.);
-      vec3 col=h.rgb*h.rgb*(vec3(.72,.74,.86)*open+vec3(4.2,3.1,2.0)*sun);col=mix(col,vec3(.15,.17,.22)*open+lit*vec3(.95,.72,.45),win*.8);
-      return vec4(mix(col,vec3(.50,.52,.62),clamp(t*4./420.,0.,.4)),1.);}
+      vec3 col=h.rgb*h.rgb*(${v3(TOWN.bounce)}*open+${v3(TOWN.beam)}*sun);
+#if NIGHT
+      lit=step(.6,h13(vec3(floor(f),h.r*40.)));col=vec3(.012,.014,.026)+win*lit*vec3(1.1,.8,.5);float top=step(h.a*160.-1.6,q.y),rod=step(.78,h13(vec3(floor(f.x),h.g*40.,7.)))*step(abs(c.x-.5),.09);col+=h.rgb*h.rgb*max(top,rod)*3.4;
+#else
+      col=mix(col,vec3(.15,.17,.22)*open+lit*vec3(.95,.72,.45),win*.8);
+#endif
+     
+      return vec4(mix(col,${v3(TOWN.mist)},clamp(t*4./420.,0.,.4)),1.);}
   }
   return vec4(0.);
 }
@@ -80,7 +111,8 @@ export function surface({vert='',body='',pars='',varying='',uniforms={},defines=
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=sRough;').replace('#include <metalnessmap_fragment>','float metalnessFactor=sMetal;')
       .replace('#include <normal_fragment_maps>',NORMAL).replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=sGlow;')
       .replace('#include <lights_fragment_begin>',chunk.lights_fragment_begin.replace(/getShadow\( directionalShadowMap\[ i \][^;]*?\) : 1\.0;/s,'(dot(geometryNormal,directLight.direction)<=0.?1.:citySun(directionalShadowMap[0],vDirectionalShadowCoord[0])) : 1.0;')
-        +'\n{vec3 L=uFlash.xyz-vW;float r=length(L);float k=pow(clamp(1.-r*uFlash.w,0.,1.),2.);if(k>0.){vec3 lv=normalize((viewMatrix*vec4(L,0.)).xyz);reflectedLight.directDiffuse+=uFlashC*k*(max(dot(geometryNormal,lv),0.)*.9+.1)*material.diffuseColor;reflectedLight.directSpecular+=uFlashC*k*.05*pow(max(dot(reflect(-lv,geometryNormal),geometryViewDir),0.),24.);}}')
+        +'\n{vec3 L=uFlash.xyz-vW;float r=length(L);float k=pow(clamp(1.-r*uFlash.w,0.,1.),2.);if(k>0.){vec3 lv=normalize((viewMatrix*vec4(L,0.)).xyz);reflectedLight.directDiffuse+=uFlashC*k*(max(dot(geometryNormal,lv),0.)*.9+.1)*material.diffuseColor;reflectedLight.directSpecular+=uFlashC*k*.05*pow(max(dot(reflect(-lv,geometryNormal),geometryViewDir),0.),24.);}}'+(TOWN.night?`
+        {vec3 wn=inverseTransformDirection(geometryNormal,viewMatrix);reflectedLight.directDiffuse+=(lamps(vW,wn)+neonAir(vW))*material.diffuseColor;}`:''))
       .replace('#include <lights_fragment_maps>',chunk.lights_fragment_maps+`
         #if TRACE>0
         if(sMirror>.01){vec3 wn=inverseTransformDirection(normal,viewMatrix),r=reflect(normalize(vW-cameraPosition),wn);r.y=abs(r.y)*step(-.02,wn.y-.5)+r.y*(1.-step(-.02,wn.y-.5));vec4 h=cityHit(vW+wn*.35,r);radiance=mix(radiance,h.rgb,h.a*sMirror);}
@@ -126,8 +158,8 @@ function stack(list,n,srgb){const c=document.createElement('canvas');c.width=c.h
 export async function load(){
   const A='./assets/',T=A+'tex/',names=['concrete','brick','brushed','plaster'];
   const pack=step(fetch(A+'pack.json').then(r=>{if(!r.ok)throw new Error('models '+r.status);return r.json()}));
-  const pics={};const want=[...names.flatMap(n=>[n+'_c',n+'_n']),'roof_c','cracked_c','road_c','road_n','paving_c','paving_n','rubble_c','rubble_n','metal_c','metal_n','rust_c'];
-  const all=want.map(n=>img(T+n+'.jpg').then(i=>pics[n]=i));const sky=img(A+'sky.jpg');
+  const pics={};const want=[...names.flatMap(n=>[n+'_c',n+'_n']),'roof_c','cracked_c','road_c','road_n','paving_c','paving_n','rubble_c','rubble_n','metal_c','metal_n','rust_c'];if(TOWN.cover)want.push(TOWN.cover+'_c',TOWN.cover+'_n');
+  const all=want.map(n=>img(T+n+'.jpg').then(i=>pics[n]=i));const sky=TOWN.sky?img(A+TOWN.sky+'.jpg'):dusk();
   await Promise.all(all);const p=await pack;INFO=p;const buf=b64(p.data);
   for(const [n,m] of Object.entries(p.meshes)){
     const g=new THREE.BufferGeometry(),q=new Int16Array(buf,m.at,m.n*3),pos=new Float32Array(m.n*3);for(let i=0;i<pos.length;i++)pos[i]=q[i]/32767*m.s;
@@ -140,13 +172,21 @@ export async function load(){
   p.data=null;
   TEX.walls=stack([...names.map(n=>pics[n+'_c']),pics.roof_c],Q.tex,true);TEX.wallsN=stack(names.map(n=>pics[n+'_n']),Q.tex,false);
   for(const n of ['cracked_c','road_c','road_n','paving_c','paving_n','rubble_c','rubble_n','metal_c','metal_n','rust_c'])TEX[n]=tex(pics[n],n.endsWith('_c'),n.startsWith('road')||n.startsWith('paving')?8:4);
+  if(TOWN.cover){TEX.cover_c=tex(pics[TOWN.cover+'_c'],true,8);TEX.cover_n=tex(pics[TOWN.cover+'_n'],false,4)}
   // turn the sky so its bright spot sits where the sunlight comes from
-  const have=2476.5/4096,wantU=Math.atan2(SUN.z,SUN.x)/TAU+.5,shift=wantU-have;const s=tex(await sky,false,1);s.wrapT=THREE.ClampToEdgeWrapping;s.generateMipmaps=false;s.minFilter=THREE.LinearFilter;TEX.sky=s;TEX.skyShift=shift;
-  const e=new Uint16Array(b64(p.env)),w=256,h=128,out=new Uint16Array(e.length),sh=Math.round(shift*w);p.env=null;
+  const have=TOWN.at,wantU=Math.atan2(SUN.z,SUN.x)/TAU+.5,shift=wantU-have;const si=await sky,s=tex(si,false,1);s.wrapT=THREE.ClampToEdgeWrapping;s.generateMipmaps=false;s.minFilter=THREE.LinearFilter;TEX.sky=s;TEX.skyShift=shift;
+  const e=TOWN.id==='downtown'?new Uint16Array(b64(p.env)):glow(si),w=256,h=128,out=new Uint16Array(e.length),sh=Math.round(shift*w);p.env=null;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){const a=((x-sh)%w+w)%w,i=(y*w+a)*4,o=((h-1-y)*w+x)*4;out[o]=e[i];out[o+1]=e[i+1];out[o+2]=e[i+2];out[o+3]=e[i+3]}
   const et=new THREE.DataTexture(out,w,h,THREE.RGBAFormat,THREE.HalfFloatType);et.mapping=THREE.EquirectangularReflectionMapping;et.minFilter=et.magFilter=THREE.LinearFilter;et.needsUpdate=true;TEX.env=et;
   U.tNoise.value=noise();
 }
+function dusk(){ // Neon Night's sky is painted: city glow along the bottom, thin cloud, dark blue above. The shader adds stars and a moon
+  const w=512,h=256,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),m=x.createImageData(w,h),r=rng(6),g=Float32Array.from({length:4096},()=>r()),at=(u,v)=>{const a=Math.floor(u),b=Math.floor(v),f=smooth(0,1,u-a),k=smooth(0,1,v-b),q=(i,j)=>g[((b+j)&63)*64+((a+i)%64+64)%64];return lerp(lerp(q(0,0),q(1,0),f),lerp(q(0,1),q(1,1),f),k)};
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const e=.5-(j+.5)/h,up=Math.max(e*2,0),n=(at(i/8,j/5)*.55+at(i/4,j/2.5+9)*.3+at(i/2,j/1.25+21)*.15),low=Math.exp(-up*5.5),cloud=smooth(.48,.72,n)*(.25+low),o=(j*w+i)*4,col=[.012+.17*low+.10*cloud,.017+.055*low+.045*cloud,.05+.20*low+.14*cloud];for(let k=0;k<3;k++)m.data[o+k]=255*Math.sqrt(col[k]/(1+col[k]))+rnd()-.5;m.data[o+3]=255}
+  x.putImageData(m,0,0);return Promise.resolve(c)}
+function glow(i){ // the light a sky gives, worked out from its picture
+  const w=256,h=128,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(i,0,0,w,h);const d=x.getImageData(0,0,w,h).data,o=new Uint16Array(w*h*4),f=THREE.DataUtils.toHalfFloat;
+  for(let n=0;n<d.length;n++){if(n%4===3){o[n]=f(1);continue}const e=(d[n]/255)**2;o[n]=f(Math.min(e/Math.max(1-e,.02),30))}return o}
 function noise(){ // r,g: cloudy lumps that tile. b,a: plain random numbers, a is the slice above b
   const n=256,d=new Uint8Array(n*n*4),r=rng(4),grid=[];for(let o=0;o<6;o++){const s=4<<o,g=new Float32Array(s*s);for(let i=0;i<g.length;i++)g[i]=r();grid.push([s,g])}
   const at=(o,x,y)=>{const [s,g]=grid[o],u=x*s/n,v=y*s/n,a=u|0,b=v|0;let f=u-a,h=v-b;f=f*f*(3-2*f);h=h*h*(3-2*h);const q=(i,j)=>g[(j%s)*s+i%s];return lerp(lerp(q(a,b),q(a+1,b),f),lerp(q(a,b+1),q(a+1,b+1),f),h)};

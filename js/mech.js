@@ -1,6 +1,6 @@
 // The four mechs, the vehicle folded up inside each one, and the pilot on foot. Faces -Z. Shapes and movement numbers come from the Mac game.
 // Everything is built in Brick's units and the whole machine is scaled by k, so lengths out in the world are multiplied by k.
-import {THREE,V,r3,rnd,clamp,lerp,smooth,toward,lerpAng,angdiff,rotToward,TAU,G,INFO,TEX,surface} from './core.js';
+import {THREE,V,r3,rnd,clamp,lerp,smooth,toward,lerpAng,angdiff,rotToward,TAU,G,INFO,TEX,TOWN,surface} from './core.js';import {depth} from './themes.js';
 const UP=V(0,1,0),X=V(1,0,0),Z=V(0,0,1),TIME=.8;
 export const mechMat=(share)=>{const uniforms=share||{tC:{value:TEX.metal_c},tN:{value:TEX.metal_n},tR:{value:TEX.rust_c},uSolid:{value:1},uP1:{value:new THREE.Vector3(.50,.045,.03)},uP2:{value:new THREE.Vector3(.80,.50,.10)},uP3:{value:new THREE.Vector4(1,.55,.18,0)}},m=surface({name:'mech',vert:'attribute vec3 aId;varying vec3 vId;varying vec2 vU;',body:'vId=aId;vU=uv;',uniforms,frag:/*glsl*/`
 varying vec3 vId;varying vec2 vU;uniform sampler2D tC,tN,tR;uniform float uSolid;uniform vec3 uP1,uP2;uniform vec4 uP3;
@@ -55,6 +55,7 @@ export class Mech{
   muzzle(){this.root.updateMatrixWorld(true);const l=this.veh?this.rtips:this.tips,t=l[this.tip%l.length];return t[0].localToWorld(t[1].clone())}
   blocked(p){const k=this.k,r=(this.human?3.6:3.2)*k,n=this.crew.round?8:4;for(const h of[2.5,6.5,11])for(let i=0;i<n;i++){const a=TAU*i/n;if(this.city.at(p.x+Math.cos(a)*r,p.y+h*k,p.z+Math.sin(a)*r))return true}return false}
   stuck(p){const k=this.k,w=this.r.wide*k;for(const h of this.r.kind==='jet'?[1,4.5]:[1.6,5])for(let i=0;i<8;i++){const a=TAU*i/8;if(this.city.at(p.x+Math.cos(a)*w,p.y+h*k,p.z+Math.sin(a)*w))return true}return false}
+  ground(p){const f=this.city.floorAt(p.x,p.z,p.y);if(f>0||!TOWN.sea)return f;return-depth(p.x,p.z)*(this.human?.2:this.veh?.3:1)*this.k} // the sea is deeper the further out you go
   edge(p){const x=this.city.nx*2,z=this.city.nz*2;p.x=clamp(p.x,-x,x);p.z=clamp(p.z,-z,z)}
   around(p,dt,r){for(const m of this.others){if(m===this||Math.abs(m.pos.y-p.y)>12*m.k)continue;let x=p.x-m.pos.x,z=p.z-m.pos.z;const need=r*this.k+3.2*m.k,l=Math.hypot(x,z);if(l>=need)continue;const u=l>.01?x/l:1,w=l>.01?z/l:0,to=Math.min(need,l+dt*30),q=V(m.pos.x+u*to-w*dt*9,p.y,m.pos.z+w*to+u*dt*9);if(!this.blocked(q))p=q}return p}
   between(p,dt){ // a person fits between a mech's legs, and slides round its feet
@@ -64,7 +65,7 @@ export class Mech{
   tick(dt,wish,sprint,jump,target){
     const {city,fx,sfx,vel,n,k,human}=this;this.hum='';this.rest=toward(this.rest,this.active||!this.grounded?0:1,dt*1.6);
     if(!this.active){ // parked: keep still, but fall if the ground goes away
-      if(this.still>2){this.look2=(this.look2||0)-dt;if(this.look2>0)return;this.look2=.3;if(Math.abs(city.floorAt(this.pos.x,this.pos.z,this.pos.y)-this.pos.y)<.1)return;this.still=0}
+      if(this.still>2){this.look2=(this.look2||0)-dt;if(this.look2>0)return;this.look2=.3;if(Math.abs(this.ground(this.pos)-this.pos.y)<.1)return;this.still=0}
       this.still=this.grounded&&this.steady?this.still+dt:0;wish=V();sprint=jump=false;target=this.pos.clone().add(V(-Math.sin(this.aim)*60*k,11*k,-Math.cos(this.aim)*60*k))}else this.still=0;
     if(this.veh){this.drive(dt,wish,sprint,jump,target);this.step(dt);this.root.position.copy(this.pos);return}
     const big=clamp(k,.5,1.6),top=sprint?this.run:this.walk;let flat=V(vel.x,0,vel.z);const goal=wish.clone().multiplyScalar(top).sub(flat),max=dt*(this.grounded?34:this.fly?30:12)*Math.max(1,this.run/27);if(goal.length()>max)goal.setLength(max);flat.add(goal);
@@ -76,7 +77,7 @@ export class Mech{
     this.free-=dt;if(this.free<=0&&!human&&this.dash<=0&&this.blocked(p)){this.free=.12;const h=p.clone().add(V(0,8*k,0));for(const c of[...city.damage(h,6.5*k,3.4),...city.damage(p.clone().add(V(0,14*k,0)),5.5*k,3.4)])fx.crumble(c,c.clone().sub(h).normalize().multiplyScalar(12),1);sfx.play('crumble',h,3)} // dropped into a building: burst out
     for(const ax of['x','z']){const q=p.clone();q[ax]+=vel[ax]*dt;if(this.dash<=0&&this.blocked(q)&&!this.blocked(p)){if(!human&&((sprint&&flat.length()>this.run*.55)||(this.crew.plow&&flat.length()>4))){const h=q.clone().addScaledVector(flat.clone().normalize(),3.5*k).add(V(0,6*k,0));for(const c of city.damage(h,6*k,3))fx.crumble(c,flat.clone().multiplyScalar(.5),1);vel.multiplyScalar(.72);fx.quake(h,.4);sfx.play('crumble',h,6);sfx.play('boom',h,0,.8,.2)}else vel[ax]=0;continue}p=q}
     if(human)p=this.between(p,dt);else if(this.active&&this.dash<=0)p=this.around(p,dt,3.2);
-    this.edge(p);const g=city.floorAt(p.x,p.z,p.y);p.y+=vel.y*dt;
+    this.edge(p);const g=this.ground(p);p.y+=vel.y*dt;
     if(p.y<=g){p.y=g;if(!was&&human)sfx.play('step',p,-12,1.8);else if(!was){const f=clamp(-vel.y/30,.3,1.4);this.squash=f;fx.quake(p,.7*f*big*(this.active?1:.5));sfx.play('step',p,8,.6/Math.sqrt(big));sfx.play('crumble',p,2);this.ring(20,p,17*f*big,2.6*big,3.2);fx.street.blast(p,4*k);if(g>0)for(const c of city.damage(p.clone().add(V(0,-2,0)),3*k,.7*f*k))fx.crumble(c,V(),1)}vel.y=0;this.grounded=true;this.fly=false}
     else if(p.y-g>.6)this.grounded=false;
     this.pos.copy(p);this.root.position.copy(p);this.squash=toward(this.squash,0,dt*2.6);this.recoil=toward(this.recoil,0,dt*2.8);this.punch=toward(this.punch,0,dt*2.4);
@@ -91,7 +92,7 @@ export class Mech{
     const fwd=sp>.5?flat.clone().normalize():V(0,0,-1).applyAxisAngle(UP,this.hipYaw),yq=q1.setFromAxisAngle(UP,this.hipYaw).clone(),T=this.T,S=this.S;
     for(let i=0;i<2;i++){const l=this.legs[i],a=ph+i*Math.PI,hip=n.hips.position.clone().add(V(l.side*this.hw,-.15,0).applyQuaternion(yq)),sw=Math.max(0,Math.sin(a));let ank=V(l.side*this.fw,0,0).applyQuaternion(yq).addScaledVector(fwd,-Math.cos(a)*stride*.5*ga);ank.y=1.12+sw*2.1*ga;
       if(!this.grounded){ank=V(l.side*this.fw*(fl?.9:1.02),0,fl?1.6+soar*4.4:.8+l.side*.8).applyQuaternion(yq);ank.y=fl?.4+soar*2.6:clamp(.8-vel.y*.02,.2,2.4)}
-      const down=sw<.03;if(this.grounded&&down&&!l.down&&ga>.2){const w=p.clone().addScaledVector(ank,k);w.y=p.y;if(human)sfx.play('step',w,-20,2.2);else{fx.quake(w,(.10+.12*clamp(sp/25,0,1))*Math.min(big*big,1.5));sfx.play('step',w,3+Math.min(sp,30)*.15+(big-1)*6,.85/Math.sqrt(big));fx.street.blast(w,2.8*k);for(let j=0;j<4;j++)fx.emit(fx.dust,r3(1).multiply(V(1,.1,1)).add(w),r3(5).multiply(V(1,.2,1)),1.5*big,[.62,.57,.5],1.8,1.4,.3,1.8)}}l.down=down;
+      const down=sw<.03;if(this.grounded&&down&&!l.down&&ga>.2){const w=p.clone().addScaledVector(ank,k);w.y=p.y;if(human)sfx.play(TOWN.sea&&w.y<-.05?'splash':'step',w,-20,2.2);else{if(TOWN.sea&&w.y<-.4)fx.splash(w,.7*k);fx.quake(w,(.10+.12*clamp(sp/25,0,1))*Math.min(big*big,1.5));sfx.play('step',w,3+Math.min(sp,30)*.15+(big-1)*6,.85/Math.sqrt(big));fx.street.blast(w,2.8*k);for(let j=0;j<4;j++)fx.emit(fx.dust,r3(1).multiply(V(1,.1,1)).add(w),r3(5).multiply(V(1,.2,1)),1.5*big,[.62,.57,.5],1.8,1.4,.3,1.8)}}l.down=down;
       const d=ank.sub(hip),len=clamp(d.length(),2,T+S-.02);d.setLength(len);const ca=clamp((T*T+len*len-S*S)/(2*T*len),-1,1),th=d.clone().normalize().applyAxisAngle(side,Math.acos(ca)),knee=hip.clone().addScaledVector(th,T),end=hip.clone().add(d),sh=end.clone().sub(knee).normalize();
       hang(l.thigh,th,side);l.thigh.position.copy(hip);hang(l.shin,sh,side);l.shin.position.copy(knee);l.foot.quaternion.copy(yq).multiply(q2.setFromAxisAngle(X,-sw*.35*Math.cos(a)*ga));l.foot.position.copy(end)}
     if(human)return;this.step(dt);if(!this.active)return;if(fl){this.hum='jet';sfx.loop('jet',jump?-17:-23,.7+Math.min(sp,40)*.008)}else{this.hum='engine';sfx.loop('engine',-27+ga*14,(.8+Math.min(sp,40)*.022)/Math.sqrt(big))}
@@ -123,7 +124,7 @@ export class Mech{
     const speed=vel.length();if(this.free<=0&&this.stuck(p)){this.free=.12;const h=p.clone().add(V(0,3.2*k,0));for(const c of city.damage(h,(r.wide+.8)*k,3.4))fx.crumble(c,c.clone().sub(h).normalize().multiplyScalar(12),1);sfx.play('crumble',h,5)}
     for(const ax of['x','z']){const q=p.clone();q[ax]+=vel[ax]*dt;if(this.stuck(q)&&!this.stuck(p)){if(active&&(speed>15||tank||this.boost>0)){const d=V(vel.x,0,vel.z).normalize(),h=q.clone().addScaledVector(d,3.6*k).add(V(0,3.6*k,0));for(const c of city.damage(h,(r.wide+1.6)*k,3.2))fx.crumble(c,d.clone().multiplyScalar(speed*.5),1);vel.multiplyScalar(this.boost>0?.97:tank?.93:.8);fx.quake(h,.3);sfx.play('crumble',h,6);sfx.play('boom',h,0,.9,.2);for(let i=0;i<5;i++)fx.emit(fx.spark,h,r3(16).addScaledVector(d,-12),1,[1,.7,.3],.6,0,-16,.5)}else vel[ax]=0;continue}p=q}
     if(active&&this.others.length){const b=this.blocked;this.blocked=this.stuck;p=this.around(p,dt,r.wide);this.blocked=b}
-    this.edge(p);const g=city.floorAt(p.x,p.z,p.y);p.y+=vel.y*dt;
+    this.edge(p);const g=jet?city.floorAt(p.x,p.z,p.y):this.ground(p);p.y+=vel.y*dt;
     if(jet){this.grounded=false;if(p.y>175){p.y=175;vel.y=Math.min(vel.y,0)}const low=g+(active?.6:0);if(p.y<=low){p.y=low;vel.y=Math.max(vel.y,0);this.grounded=!active;if(!active)vel.set(0,0,0)}}
     else if(p.y<=g){p.y=g;if(!this.grounded){const f=clamp(-vel.y/28,.2,1.6);fx.quake(p,.5*f*clamp(k,.6,1.6));sfx.play('step',p,5,.8);this.nose-=.1*f;this.ring(14,p,13*f,2*k,2.2);if(g>0&&tank)for(const c of city.damage(p.clone().add(V(0,-2,0)),5*k,1.6*f))fx.crumble(c,V(),1)}vel.y=0;this.grounded=true}else if(p.y-g>.6)this.grounded=false;
     this.pos.copy(p);if(speed>5&&this.bump<=0&&p.y-g<4){this.bump=.07;fx.street.blast(p.clone().addScaledVector(way,3*k),r.wide*k*.85)}

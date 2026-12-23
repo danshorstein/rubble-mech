@@ -1,6 +1,6 @@
 // The little army guys. They run after you, shoot, and cannot hurt you: bullets ping off, rockets go pop.
 // Bump or blast one and he topples over, lies down and vanishes in a puff. They never shoot at you when you are out on foot.
-import {THREE,V,r3,rr,rnd,clamp,lerp,TAU,PITCH,Q,phone,surface} from './core.js';import {Batch} from './city.js';
+import {THREE,V,r3,rr,rnd,clamp,lerp,TAU,PITCH,Q,phone,surface} from './core.js';import {depth} from './themes.js';import {Batch} from './city.js';
 const TALL=1.45;
 function body(){ // colour in r (0 uniform, 1 dark, 2 skin, 3 gun), moving part in g (1 and 2 legs, 3 arms and gun), rocket man's tube in b
   const pos=[],nor=[],id=[],idx=[],put=(g,c,part,b=0)=>{const n=pos.length/3,p=g.attributes.position,q=g.attributes.normal,ix=g.index;for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));nor.push(q.getX(i),q.getY(i),q.getZ(i));id.push(c/5,part/5,b)}if(ix)for(let i=0;i<ix.count;i++)idx.push(n+ix.getX(i));else for(let i=0;i<p.count;i++)idx.push(n+i)};
@@ -35,7 +35,7 @@ export class Army{
       const scared=!foot&&l<reach+5&&at.y-m.p.y<9*k;let gx,gz,go=0;if(scared){gx=-dx/l;gz=-dz/l;go=1.35;m.far=rr(18,38)}else{const a=m.turn+this.time*.05*m.side,tx=at.x+Math.sin(a)*m.far-m.p.x,tz=at.z+Math.cos(a)*m.far-m.p.z,tl=Math.hypot(tx,tz)||1;gx=tx/tl;gz=tz/tl;if(m.moving?tl>3:tl>11)go=1;m.moving=!!go}
       if(m.shots>0||m.stuck>0&&go===0)go=0;if(go){if(m.stuck>0){m.stuck-=dt;const x=gx;gx=gz*m.side;gz=-x*m.side}const v=m.speed*go*dt,ok=(x,z)=>!city.at(x,m.p.y+1,z);let moved=false;if(ok(m.p.x+gx*v+Math.sign(gx)*.7,m.p.z)){m.p.x+=gx*v;moved=Math.abs(gx)>.35}if(ok(m.p.x,m.p.z+gz*v+Math.sign(gz)*.7)){m.p.z+=gz*v;moved=moved||Math.abs(gz)>.35}if(!moved&&m.stuck<=0){m.stuck=rr(.8,2);if(rnd()<.4)m.side*=-1}}
       const w=go?Math.atan2(-gx,-gz):Math.atan2(-dx,-dz);let da=(w-m.a)%TAU;if(da>Math.PI)da-=TAU;if(da<-Math.PI)da+=TAU;m.a+=da*Math.min(1,dt*9);m.run=lerp(m.run,go?1:0,Math.min(1,dt*10));m.ph+=dt*(foot&&!go?7:15);if(foot&&!go)m.run=.12;
-      const f=city.floorAt(m.p.x,m.p.z,m.p.y);if(m.p.y>f){m.vy-=25*dt;m.p.y=Math.max(f,m.p.y+m.vy*dt)}else{m.p.y=f;m.vy=0}
+      const f=city.floorAt(m.p.x,m.p.z,m.p.y)-Math.min(1.3,depth(m.p.x,m.p.z)*.5);if(m.p.y>f){m.vy-=25*dt;m.p.y=Math.max(f,m.p.y+m.vy*dt)}else{m.p.y=f;m.vy=0}
       m.gun-=dt;if(m.gun<=0&&!foot&&!scared&&l<95){if(m.shots===0){const e=m.p.clone().add(V(0,2,0)),d=chest.clone().sub(e),dd=d.length();d.normalize();if(city.ray(e,d,dd)<dd-4){m.gun=rr(.6,1.4);m.far=Math.max(12,m.far-3);continue}m.shots=m.big?1:3+(rnd()*2|0)}
         this.shoot(m,chest,k,mech);m.shots--;m.gun=m.shots>0?.13:m.big?rr(3.5,6):rr(1.2,3)}}
     for(let i=this.pings.length-1;i>=0;i--){const q=this.pings[i];if((q.t-=dt)>0)continue;this.pings.splice(i,1);const p=q.o.clone().add(mech.pos);for(let j=0;j<3;j++)fx.emit(fx.spark,p,r3(9).addScaledVector(q.d,-9),.8,[1.6,1.2,.5],.3,0,-14,.5);sfx.play('tink',p,3,1,.06)}
