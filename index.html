@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Rubble Mech</title>
+<meta name="claude:search" content="A 3D smash-the-city game in the browser. You pilot four giant mechs through a sunset city two kilometers across. Each one walks, jumps, flies and folds into a vehicle (motorcycle, sports car, tank, fighter jet), and you can climb out and switch. Knock down any of 3,000 buildings and earn coins for silly new weapons and paint, with achievements and a city map. Little army guys pester you but cannot hurt you. Works with touch on a phone or with mouse and keyboard. Similar to a giant robot or city destruction sandbox.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="./game.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script></head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud">
+  <button id="read" type="button" aria-label="Speed readout"><b id="fps">0 fps</b><span id="more"></span></button>
+  <div id="score"><b><i class="coin"></i><span id="cash">0</span></b><span id="place"></span></div>
+  <div id="toasts" role="status"></div><div id="hint" role="status"></div>
+  <button id="pause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg></button>
+  <div id="cross"></div>
+  <div id="arms"><span id="gun"></span><div id="bar"></div></div>
+  <div id="stick"><div id="knob"></div></div>
+  <div id="pads">
+    <button id="out" type="button"><span>Get out</span></button>
+    <button id="morph" type="button"><span>Motorcycle</span></button><button id="fly" type="button" aria-pressed="false"><span>Fly</span></button>
+    <button id="run" type="button" aria-pressed="false"><span>Run</span></button><button id="jump" type="button"><span>Jump</span></button><button id="fire" type="button"><span>Fire</span></button>
+  </div>
+</div>
+<main id="start"><div>
+  <h1>Rubble Mech</h1>
+  <p class="lead">Three thousand buildings. Four giant mechs. Knock it all down.</p>
+  <div class="two"><button id="go" type="button" disabled>Loading</button><button id="store" type="button" hidden>Shop <i class="coin"></i><span id="have">0</span></button></div><div id="track"><div id="load"></div></div>
+  <p id="note" role="status"></p>
+  <div class="row" id="mechs" role="group" aria-label="Pick a mech" hidden></div><p id="about"></p>
+  <div class="row" id="who" role="group" aria-label="Who is playing"></div>
+  <form id="naming" hidden><label for="nick">Name</label><input id="nick" maxlength="16" autocomplete="off" enterkeyhint="done"><button type="submit">Save</button></form>
+  <div class="row" role="group" aria-label="Picture quality"><button type="button" data-q="Low">Low</button><button type="button" data-q="Medium">Medium</button><button type="button" data-q="High">High</button><button type="button" id="sound" aria-pressed="true">Sound on</button><button type="button" id="guys" aria-pressed="true">Army guys on</button><button type="button" id="fresh" hidden>New city</button></div>
+  <p class="how keys">Mouse to aim and fire, W A S D to walk, Shift to run, Space to jump. Space twice to fly. V turns your mech into a vehicle, E gets you out and into another mech, number keys pick weapons.</p>
+  <p class="how pads">Left thumb walks, right thumb aims. Hold Fire and slide to aim while shooting. Tap the speed number for details.</p>
+</div></main>
+<section id="shop" hidden aria-label="Shop"><header><b id="purse"></b><button id="shut" type="button">Done</button></header>
+  <nav role="tablist"><button type="button" role="tab" data-tab="weapons">Weapons</button><button type="button" role="tab" data-tab="paint">Paint</button><button type="button" role="tab" data-tab="awards">Achievements</button><button type="button" role="tab" data-tab="map">Map</button></nav><div id="shelf"></div></section>
+<script type="module" src="./js/main.js"></script>
+</body></html>

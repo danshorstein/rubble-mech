@@ -1,0 +1,11 @@
+# Rubble Mech
+
+A 3D smash-the-city game in the browser. Pilot four giant mechs, knock down 3,000 buildings, and earn coins for silly weapons.
+
+**Play:** https://danshorstein.github.io/rubble-mech/
+
+Works on a computer (mouse and keyboard) or a phone (touch). Progress is saved in your own browser.
+
+To run it yourself, serve this folder with any static web server, for example `python3 -m http.server`, and open the address it prints. There is no build step.
+
+Built with [three.js](https://threejs.org). Surface and sky images are CC0, from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com).
