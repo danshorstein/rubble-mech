@@ -85,3 +85,5 @@ h1{font-weight:800;font-size:clamp(48px,min(9vw,11vh),104px);line-height:.88;let
 @media(orientation:portrait){#start>div{margin:auto 0 0}}
 /* mechs for sale */
 #mechs .shut{border-style:dashed;color:#fff6eacc}#mechs .shut .coin{margin-left:4px}#shelf .kit{font-size:15px;color:#fff6eab3;margin-top:3px}.look{height:44px;padding:0 6px;text-decoration:underline;font-weight:700}
+/* touch: the hint sits clear of the thumb buttons */
+.touch #hint{bottom:auto;top:32%;font-size:20px}
