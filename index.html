@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Rubble Mech</title>
-<meta name="claude:search" content="A 3D smash-the-city game in the browser. You pilot four giant mechs through four cities two kilometers across: a sunset downtown, a beach with a sea, a snowy town and a neon city at night. Each one walks, jumps, flies and folds into a vehicle (motorcycle, sports car, tank, fighter jet), and you can climb out and switch. Knock down any of 3,000 buildings and earn coins for silly new weapons and paint, with achievements and a city map. Little army guys pester you but cannot hurt you. Works with touch on a phone or with mouse and keyboard. Similar to a giant robot or city destruction sandbox.">
+<meta name="claude:search" content="A 3D smash-the-city game in the browser. You pilot giant mechs (four to start with, three more to earn) through four cities two kilometers across: a sunset downtown, a beach with a sea, a snowy town and a neon city at night. Each one walks, jumps, flies and folds into a vehicle (motorcycle, sports car, tank, fighter jet, monster truck, helicopter, drill tank), and you can climb out and switch. Knock down any of 3,000 buildings and earn coins for silly new weapons, paint and new mechs, with achievements and a city map. Little army guys pester you but cannot hurt you. Works with touch on a phone or with mouse and keyboard. Similar to a giant robot or city destruction sandbox.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="./game.css">
@@ -23,7 +23,7 @@
 </div>
 <main id="start"><div>
   <h1>Rubble Mech</h1>
-  <p class="lead">Four big cities. Four giant mechs. Knock it all down.</p>
+  <p class="lead">Four big cities. Seven giant mechs. Knock it all down.</p>
   <div class="two"><button id="go" type="button" disabled>Loading</button><button id="store" type="button" hidden>Shop <i class="coin"></i><span id="have">0</span></button></div><div id="track"><div id="load"></div></div>
   <p id="note" role="status"></p>
   <div class="row" id="towns" role="group" aria-label="Pick a city" hidden></div>
@@ -35,6 +35,6 @@
   <p class="how pads">Left thumb walks, right thumb aims. Hold Fire and slide to aim while shooting. Tap the speed number for details.</p>
 </div></main>
 <section id="shop" hidden aria-label="Shop"><header><b id="purse"></b><button id="shut" type="button">Done</button></header>
-  <nav role="tablist"><button type="button" role="tab" data-tab="weapons">Weapons</button><button type="button" role="tab" data-tab="paint">Paint</button><button type="button" role="tab" data-tab="awards">Achievements</button><button type="button" role="tab" data-tab="map">Map</button></nav><div id="shelf"></div></section>
+  <nav role="tablist"><button type="button" role="tab" data-tab="mechs">Mechs</button><button type="button" role="tab" data-tab="weapons">Weapons</button><button type="button" role="tab" data-tab="paint">Paint</button><button type="button" role="tab" data-tab="awards">Achievements</button><button type="button" role="tab" data-tab="map">Map</button></nav><div id="shelf"></div></section>
 <script type="module" src="./js/main.js"></script>
 </body></html>

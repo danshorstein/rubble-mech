@@ -1,6 +1,6 @@
 // Plays the Mac game's sounds. Nothing starts until the first tap, as phones insist.
 import {clamp,rnd,TOWN} from './core.js';
-const BANK={boom:2,big:1,cannon:1,gat:1,crumble:2,step:2,rocket:1,glass:2,groan:1,clank:1,zap:1,ice:2},ONE=['morph','sub','charge','rail','squeak','piano','bowl','pins','disco','buzz','roar','tink','sonic','saw','laser_loop','engine_loop','motor_loop','jet_loop','treads_loop','wind_loop',TOWN.sea?'waves':TOWN.snow?'frost':TOWN.night?'hum':'city','splash'];
+const BANK={boom:2,big:1,cannon:1,gat:1,crumble:2,step:2,rocket:1,glass:2,groan:1,clank:1,zap:1,ice:2},ONE=['morph','sub','charge','rail','squeak','piano','bowl','pins','disco','buzz','roar','tink','sonic','saw','horn','train','pop','slice','cluck','rotor_loop','laser_loop','engine_loop','motor_loop','jet_loop','treads_loop','wind_loop',TOWN.sea?'waves':TOWN.snow?'frost':TOWN.night?'hum':'city','splash'];
 const AIR=['city','waves','frost','hum'];
 export class Sound{
   constructor(){this.ctx=null;this.buf={};this.last={};this.loops={};this.cam=null;this.on=true;this.live=0}

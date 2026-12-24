@@ -169,7 +169,7 @@ export async function load(){
     const uq=new Int16Array(buf,m.uat,m.n*2),uv=new Float32Array(m.n*2);for(let i=0;i<uv.length;i++)uv[i]=uq[i]/32767*m.us;g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
     g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf.slice(m.iat,m.iat+m.tris*6)),1));g.computeBoundingSphere();G[n]=g;
   }
-  p.data=null;
+  p.data=null;(await import('./garage.js')).build();
   TEX.walls=stack([...names.map(n=>pics[n+'_c']),pics.roof_c],Q.tex,true);TEX.wallsN=stack(names.map(n=>pics[n+'_n']),Q.tex,false);
   for(const n of ['cracked_c','road_c','road_n','paving_c','paving_n','rubble_c','rubble_n','metal_c','metal_n','rust_c'])TEX[n]=tex(pics[n],n.endsWith('_c'),n.startsWith('road')||n.startsWith('paving')?8:4);
   if(TOWN.cover){TEX.cover_c=tex(pics[TOWN.cover+'_c'],true,8);TEX.cover_n=tex(pics[TOWN.cover+'_n'],false,4)}

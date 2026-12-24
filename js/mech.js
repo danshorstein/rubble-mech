@@ -1,6 +1,6 @@
-// The four mechs, the vehicle folded up inside each one, and the pilot on foot. Faces -Z. Shapes and movement numbers come from the Mac game.
+// The seven mechs (three are sold in the shop), the vehicle folded up inside each one, and the pilot on foot. Faces -Z. Shapes and movement numbers come from the Mac game.
 // Everything is built in Brick's units and the whole machine is scaled by k, so lengths out in the world are multiplied by k.
-import {THREE,V,r3,rnd,clamp,lerp,smooth,toward,lerpAng,angdiff,rotToward,TAU,G,INFO,TEX,TOWN,surface} from './core.js';import {depth} from './themes.js';
+import {THREE,V,r3,rnd,clamp,lerp,smooth,toward,lerpAng,angdiff,rotToward,TAU,G,INFO,TEX,TOWN,surface} from './core.js';import {depth} from './themes.js';import {POSE} from './garage.js';
 const UP=V(0,1,0),X=V(1,0,0),Z=V(0,0,1),TIME=.8;
 export const mechMat=(share)=>{const uniforms=share||{tC:{value:TEX.metal_c},tN:{value:TEX.metal_n},tR:{value:TEX.rust_c},uSolid:{value:1},uP1:{value:new THREE.Vector3(.50,.045,.03)},uP2:{value:new THREE.Vector3(.80,.50,.10)},uP3:{value:new THREE.Vector4(1,.55,.18,0)}},m=surface({name:'mech',vert:'attribute vec3 aId;varying vec3 vId;varying vec2 vU;',body:'vId=aId;vU=uv;',uniforms,frag:/*glsl*/`
 varying vec3 vId;varying vec2 vU;uniform sampler2D tC,tN,tR;uniform float uSolid;uniform vec3 uP1,uP2;uniform vec4 uP3;
@@ -24,6 +24,9 @@ export const CREW={brick:{name:'Brick',about:'The all-rounder. Folds into a moto
   zip:{name:'Zip',about:'Small and super fast. Folds into a sports car.',guns:[10,11,12,13,5,6],road:[26,27],twin:true},
   titan:{name:'Titan',about:'Twenty-two meters of trouble. Folds into a tank.',guns:[14,15,16,17,1,4],road:[28,29],plow:true,round:true},
   hawk:{name:'Hawk',about:'Hold jump to fly. Folds into a fighter jet.',guns:[18,19,20,21,2,9],road:[30,31],wings:true,twin:true},
+  rex:{name:'Rex',about:'A robot dinosaur with a very big bite. Folds into a monster truck.',guns:[61,62,63,64,4,17],road:[65,66],price:2500},
+  blade:{name:'Blade',about:'A ninja, quick and quiet. Folds into a helicopter.',guns:[67,68,69,70,5,12],road:[71,72],twin:true,price:4500},
+  goliath:{name:'Goliath',about:'Thirty meters tall, with a drill for a hand. Folds into a drill tank.',guns:[73,74,75,76,3,9],road:[77,78],plow:true,round:true,tall:true,price:9000},
   pilot:{name:'You',about:'',guns:[],road:[],human:true}};
 export class Mech{
   constructor(scene,city,fx,sfx,kind='brick'){
@@ -31,12 +34,12 @@ export class Mech{
     this.pos=V();this.vel=V();this.root=new THREE.Group();this.root.scale.setScalar(b.k);scene.add(this.root);this.mat=mechMat();const N=this.n={},list=[],links=b.ride?.links;
     b.nodes.forEach((d,i)=>{const o=new THREE.Group();o.position.fromArray(d.x);o.quaternion.fromArray(d.x,3);if(d.mesh){const m=new THREE.Mesh(G[d.mesh],this.mat);m.castShadow=m.receiveShadow=true;o.add(m)}
       if(i===links){const m=this.links=new THREE.InstancedMesh(G[kind+'_link'],mechMat(this.mat.userData.uni),88);m.frustumCulled=false;m.receiveShadow=true;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);o.add(m)}(d.up<0?this.root:list[d.up]).add(o);list.push(o);N[d.name]=o});
-    const at=a=>V(...a),pair=t=>[list[t[0]],at(t[1])];this.pods=b.pods.map(at);this.tubes=b.tubes.map(at);if(!this.pods.length)this.pods=this.tubes;this.jets=b.jets.map(at);this.tips=b.tips.map(pair);this.legs=[0,1].map(i=>({side:b.side[i],thigh:N['thigh'+i],shin:N['shin'+i],foot:N['foot'+i],down:true}));this.zBarrel=N.barrel.position.z;
+    const at=a=>V(...a),pair=t=>[list[t[0]],at(t[1])];this.list=list;this.pods=b.pods.map(at);this.tubes=b.tubes.map(at);if(!this.pods.length)this.pods=this.tubes;this.jets=b.jets.map(at);this.tips=b.tips.map(pair);this.legs=[0,1].map(i=>({side:b.side[i],thigh:N['thigh'+i],shin:N['shin'+i],foot:N['foot'+i],down:true}));this.zBarrel=N.barrel.position.z;
     this.body=[N.hips,...this.legs.flatMap(l=>[l.thigh,l.shin,l.foot])];this.saved=new Map();const r=this.r=b.ride;
     if(r){this.parts=r.parts.map(p=>[list[p[0]],at(p[1]),at(p[2])]);this.wheels=r.wheels.map(w=>[list[w[0]],w[1],w[2]]);this.gimbals=r.gimbals.map(i=>list[i]);this.rtips=r.tips.map(pair);this.pipes=r.pipes.map(at);this.turret=list[r.turret];this.gear=list[r.gear];this.ride=N.ride;this.ride.visible=false;this.roll=0;if(this.links)this.treads()}
     if(this.human)N.barrel.visible=false;
     Object.assign(this,{active:true,still:0,others:[],look:V(0,0,-1),dash:0,punch:0,rest:0,flew:0,veh:false,fold:0,phase:0,face:0,aim:0,pitch:0,grounded:true,recoil:0,squash:0,gait:0,hipYaw:0,fly:false,sp:0,boost:0,lean:0,nose:0,puff:0,bump:0,free:0,twist:0,tip:0,hum:'',tilt:new THREE.Quaternion()});
-    this.guns=this.crew.guns.slice();this.slot=this.guns[0]??-1;this.other=[this.crew.road,this.crew.road[0]];
+    this.guns=this.crew.guns.slice();this.slot=this.guns[0]??-1;this.other=[this.crew.road.slice(),this.crew.road[0]];
   }
   paint(p){const u=this.mat.userData.uni,b=this.info,own=!p||p.own;u.uP1.value.fromArray(own?b.a:p.a);u.uP2.value.fromArray(own?b.b:p.b);u.uP3.value.set(...(own?b.glow:p.glow),this.human?4:p?.fx||0);this.glow=own?b.glow:p.glow}
   get steady(){return this.human||this.fold===(this.veh?1:0)}
@@ -95,7 +98,7 @@ export class Mech{
       const down=sw<.03;if(this.grounded&&down&&!l.down&&ga>.2){const w=p.clone().addScaledVector(ank,k);w.y=p.y;if(human)sfx.play(TOWN.sea&&w.y<-.05?'splash':'step',w,-20,2.2);else{if(TOWN.sea&&w.y<-.4)fx.splash(w,.7*k);fx.quake(w,(.10+.12*clamp(sp/25,0,1))*Math.min(big*big,1.5));sfx.play('step',w,3+Math.min(sp,30)*.15+(big-1)*6,.85/Math.sqrt(big));fx.street.blast(w,2.8*k);for(let j=0;j<4;j++)fx.emit(fx.dust,r3(1).multiply(V(1,.1,1)).add(w),r3(5).multiply(V(1,.2,1)),1.5*big,[.62,.57,.5],1.8,1.4,.3,1.8)}}l.down=down;
       const d=ank.sub(hip),len=clamp(d.length(),2,T+S-.02);d.setLength(len);const ca=clamp((T*T+len*len-S*S)/(2*T*len),-1,1),th=d.clone().normalize().applyAxisAngle(side,Math.acos(ca)),knee=hip.clone().addScaledVector(th,T),end=hip.clone().add(d),sh=end.clone().sub(knee).normalize();
       hang(l.thigh,th,side);l.thigh.position.copy(hip);hang(l.shin,sh,side);l.shin.position.copy(knee);l.foot.quaternion.copy(yq).multiply(q2.setFromAxisAngle(X,-sw*.35*Math.cos(a)*ga));l.foot.position.copy(end)}
-    if(human)return;this.step(dt);if(!this.active)return;if(fl){this.hum='jet';sfx.loop('jet',jump?-17:-23,.7+Math.min(sp,40)*.008)}else{this.hum='engine';sfx.loop('engine',-27+ga*14,(.8+Math.min(sp,40)*.022)/Math.sqrt(big))}
+    if(human)return;POSE[this.kind]?.(this,dt,fl);this.step(dt);if(!this.active)return;if(fl){this.hum='jet';sfx.loop('jet',jump?-17:-23,.7+Math.min(sp,40)*.008)}else{this.hum='engine';sfx.loop('engine',-27+ga*14,(.8+Math.min(sp,40)*.022)/Math.sqrt(big))}
   }
   step(dt){ // both machines, posed part way between
     const want=this.veh?1:0;if(this.fold===want)return;this.fold=toward(this.fold,want,dt/TIME);const f=this.fold,k=this.k,e=smooth(0,1,clamp(f*1.5,0,1)),mid=q2.setFromAxisAngle(UP,2.2);
@@ -104,6 +107,8 @@ export class Mech{
     const fx=this.fx,p=this.pos;if(rnd()<.6)fx.emit(fx.spark,r3(4*k).add(p).add(V(0,6*k,0)),r3(14),1,this.glow.map(x=>x*1.5),.5,0,-14,.8);
     if(f===want){this.sfx.play('clank',p,7,1.1);fx.quake(p,.3);for(let i=0;i<16;i++)fx.emit(fx.spark,r3(4*k).add(p).add(V(0,3,0)),r3(16),1,[1,.75,.4],.5,0,-18,.6);this.ride.visible=this.veh;for(const n of this.body){n.visible=!this.veh;if(!this.veh)n.scale.setScalar(1)}}
   }
+  r2(){return[this.r.rotor,this.r.fan,this.r.bit].map(i=>this.list[i])}
+  live(dt){if(!this.human&&this.fold===0)POSE[this.kind]?.(this,dt,false)} // small movements while the title screen or the shop is open
   treads(){ // the links march round an oval: along the bottom, up the front, back over the top
     const F=9.6,r=1.72,loop=F*2+TAU*r;for(let s=0;s<2;s++)for(let i=0;i<44;i++){const d=((i/44*loop+this.roll)%loop+loop)%loop;let y,z,a=0;
       if(d<F){y=.18;z=-F/2+d}else if(d<F+Math.PI*r){a=(d-F)/r;z=F/2+Math.sin(a)*r;y=.18+r-Math.cos(a)*r}else if(d<F*2+Math.PI*r){a=Math.PI;z=F/2-(d-F-Math.PI*r);y=.18+r*2}else{a=Math.PI+(d-F*2-Math.PI*r)/r;z=-F/2+Math.sin(a)*r;y=.18+r-Math.cos(a)*r}
@@ -113,7 +118,7 @@ export class Mech{
     if(this.boost>0&&wish.lengthSq()===0)wish=ahead();let fast=sprint||this.boost>0?r.top:r.cruise;if(this.boost>0)fast*=1.15;let way=ahead(),goal=0;const spin=()=>angdiff(old,this.face)/Math.max(dt,.001);
     if(jet){const look=this.look.clone();look.y=clamp(look.y,-.85,.85);const f=V(look.x,0,look.z).normalize(),side=f.clone().cross(UP),go=wish.dot(f),strafe=wish.dot(side),aim=V();
       if(active){if(go>0)aim.copy(look).multiplyScalar(go*fast);else aim.copy(f).multiplyScalar(go*18);aim.addScaledVector(side,strafe*r.cruise*.6);if(jump)aim.y+=30}else aim.y=p.y-city.floorAt(p.x,p.z,p.y)<25?-14:-55;
-      vel.lerp(aim,1-Math.exp(-dt*2.4));if(active&&this.fold===1)this.face=rotToward(this.face,Math.atan2(-f.x,-f.z),dt*r.turn);this.sp=Math.hypot(vel.x,vel.z);this.nose=lerp(this.nose,clamp(vel.y/Math.max(vel.length(),30),-.8,.8),1-Math.exp(-dt*5));this.lean=lerp(this.lean,clamp(spin()*.45-strafe*.55,-1.1,1.1),1-Math.exp(-dt*5));way=ahead()}
+      vel.lerp(aim,1-Math.exp(-dt*2.4));if(active&&this.fold===1)this.face=rotToward(this.face,Math.atan2(-f.x,-f.z),dt*r.turn);this.sp=Math.hypot(vel.x,vel.z);this.nose=lerp(this.nose,clamp(vel.y/Math.max(vel.length(),30),-.8,.8),1-Math.exp(-dt*5));this.lean=lerp(this.lean,clamp(spin()*.45-strafe*.55,-1.1,1.1),1-Math.exp(-dt*5));way=ahead();if(r.heli)this.nose=lerp(this.nose,active?-clamp(vel.dot(way)/r.top,-1,1)*.42:0,1-Math.exp(-dt*6))}
     else{this.sp=vel.x*way.x+vel.z*way.z;const wl=wish.length();
       if(wl>.1){let off=angdiff(this.face,Math.atan2(-wish.x,-wish.z));const back=Math.abs(off)>2.3&&this.sp<10;if(back){goal=-r.cruise*.5;off=angdiff(this.face,Math.atan2(wish.x,wish.z))}else goal=fast*(tank?1:lerp(1,.45,clamp(Math.abs(off)/1.4,0,1)))*wl;const bite=(tank?1:clamp(Math.abs(this.sp)/9,.25,1))*r.turn*dt;if(was)this.face+=clamp(off,-bite,bite);if(tank&&Math.abs(off)>.7&&!back)goal*=.2}
       let push=(this.boost>0?1.5:1)*fast*(tank?2.2:1.5);if(!was)push*=.3;this.sp=toward(this.sp,goal,dt*(Math.abs(goal)>Math.abs(this.sp)?push:tank?40:30));way=ahead();const flat=V(vel.x,0,vel.z);
@@ -130,13 +135,13 @@ export class Mech{
     this.pos.copy(p);if(speed>5&&this.bump<=0&&p.y-g<4){this.bump=.07;fx.street.blast(p.clone().addScaledVector(way,3*k),r.wide*k*.85)}
     const t=this.tilt.setFromEuler(E.set(this.nose,this.face,this.lean,'YXZ')),mid=jet?3.4:0;this.ride.quaternion.copy(t);this.ride.position.set(0,mid,0).sub(V(0,mid,0).applyQuaternion(t));if(jet&&active)this.ride.position.y+=Math.sin(performance.now()*.002)*.25;if(bike&&this.nose>.02)this.ride.position.y+=Math.sin(this.nose)*4.7;
     if(this.gear&&this.fold===1){const o=this.gear;o.position.y=toward(o.position.y,p.y-g<4?0:2.6,dt*3);o.visible=o.position.y<2.5}
-    for(const [w,rad,steer] of this.wheels){w.rotateX(-this.sp*dt/(rad*k));if(steer&&this.fold===1)setE(w.parent,0,this.twist,0)}if(this.links){this.roll-=this.sp*dt/k;if(Math.abs(this.sp)>.1)this.treads()}
+    for(const [w,rad,steer] of this.wheels){w.rotateX(-this.sp*dt/(rad*k));if(steer&&this.fold===1)setE(w.parent,0,this.twist,0)}if(r.heli){this.whirl=lerp(this.whirl||0,active||p.y-g>2?26:0,1-Math.exp(-dt*1.6));this.parts2??=this.r2();this.parts2[0].rotateY(dt*this.whirl);this.parts2[1].rotateX(dt*this.whirl)}if(r.bit){this.drill=Math.max(active?2+Math.abs(this.sp)*.25:0,(this.drill||0)-dt*22);(this.parts2??=this.r2())[2].rotateZ(-dt*this.drill)}if(this.links){this.roll-=this.sp*dt/k;if(Math.abs(this.sp)>.1)this.treads()}
     const to=target.clone().sub(p).add(V(0,-6*k,0));this.aim=rotToward(this.aim,Math.atan2(-to.x,-to.z),dt*(tank?2.8:9));if(this.fold<1||!active)return;
     this.root.position.copy(p);this.root.updateMatrixWorld(true);
-    if(this.turret){setE(this.turret,0,this.aim-this.face,0);const o=this.gimbals[0];this.gunUp=lerp(this.gunUp||0,clamp(Math.atan2(to.y,Math.hypot(to.x,to.z)),-.18,1),1-Math.exp(-dt*9));setE(o,this.gunUp,0,0);o.position.z=-2.9+this.recoil*1.8}
+    if(this.turret){setE(this.turret,0,this.aim-this.face,0);const o=this.gimbals[0];this.gunUp=lerp(this.gunUp||0,clamp(Math.atan2(to.y,Math.hypot(to.x,to.z)),-.18,1),1-Math.exp(-dt*9));setE(o,this.gunUp,0,0);this.gunZ??=o.position.z;o.position.z=this.gunZ+this.recoil*1.8}
     else for(const o of this.gimbals){const d=o.parent.worldToLocal(target.clone()).sub(o.position);if(d.length()>2){M.lookAt(V(),d,UP);o.quaternion.setFromRotationMatrix(M)}}
     const go=clamp(Math.abs(this.sp)/r.top,0,1.2);this.puff-=dt;
-    if(jet){this.hum='jet';sfx.loop('jet',-19+go*11,.7+go*.7)}else if(tank){this.hum='treads';sfx.loop('treads',-17+go*8,.75+go*.6)}else{this.hum='motor';sfx.loop('motor',-17+go*9,(bike?.75:1.05)+go*1.35+(this.boost>0?.25:0))}
+    if(r.heli){this.hum='rotor';sfx.loop('rotor',-9+go*5,.9+go*.3)}else if(jet){this.hum='jet';sfx.loop('jet',-19+go*11,.7+go*.7)}else if(tank){this.hum='treads';sfx.loop('treads',-17+go*8,.75+go*.6)}else{this.hum='motor';sfx.loop('motor',-17+go*9,(bike?.75:1.05)+go*1.35+(this.boost>0?.25:0))}
     if(this.puff<=0){this.puff=.05;const burn=(sprint&&speed>12)||this.boost>0||(jet&&(speed>20||jump)),rear=V(0,0,1).applyQuaternion(t);for(const q of this.pipes){const w=this.ride.localToWorld(q.clone());if(tank){if(rnd()<.3)fx.emit(fx.smoke,w,r3(1).add(V(0,6,0)),.9,[.16,.15,.15],1.6,2,1.2,1)}else if(burn)fx.emit(fx.fire,w,rear.clone().multiplyScalar(14).addScaledVector(vel,.75),(jet?.9:.6)*k,jet?[.25,.4,.9]:[.4,.36,.32],.2,.6,0,1)}}
   }
 }
