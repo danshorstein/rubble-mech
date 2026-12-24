@@ -9,7 +9,7 @@ class Pool{
     this.a=new Float32Array(n*16);for(let i=0;i<n;i++)this.a[i*16+3]=-999;const b=this.b=new THREE.InstancedInterleavedBuffer(this.a,16);b.setUsage(THREE.DynamicDrawUsage);['pA','pB','pC','pD'].forEach((k,i)=>g.setAttribute(k,new THREE.InterleavedBufferAttribute(b,4,i*4)));
     g.instanceCount=n;const m=this.mesh=new THREE.Mesh(g,mat);m.frustumCulled=false;m.renderOrder=order;m.visible=false;m.matrixAutoUpdate=false;scene.add(m);this.until=0}
   add(p,v,size,c,life,grow,lift,drag){const i=this.i;this.i=(i+1)%this.max;const a=this.a,o=i*16,t=U.uTime.value;a[o]=p.x;a[o+1]=p.y;a[o+2]=p.z;a[o+3]=t;a[o+4]=v.x;a[o+5]=v.y;a[o+6]=v.z;a[o+7]=life;a[o+8]=c[0];a[o+9]=c[1];a[o+10]=c[2];a[o+11]=size;a[o+12]=grow;a[o+13]=lift;a[o+14]=drag;a[o+15]=rnd();if(i<this.lo)this.lo=i;if(i>=this.hi)this.hi=i+1;this.until=Math.max(this.until,t+life)}
-  send(){if(this.hi>this.lo){this.b.clearUpdateRanges();this.b.addUpdateRange(this.lo*16,(this.hi-this.lo)*16);this.b.needsUpdate=true;this.lo=this.max;this.hi=0}this.mesh.visible=U.uTime.value<this.until}
+  send(){if(this.hi>this.lo){this.b.addUpdateRange(this.lo*16,(this.hi-this.lo)*16);this.b.needsUpdate=true;this.lo=this.max;this.hi=0}this.mesh.visible=U.uTime.value<this.until}
 }
 function puffMat(fire,sunC,skyC){return new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{...U,uFire:{value:fire},sunC:{value:sunC},skyC:{value:skyC}},defines:{TRACE:0},
   vertexShader:MOVE+/*glsl*/`uniform vec3 uSun;varying vec2 vUv;varying float age,vShow,vY;flat varying float seed;varying vec3 vT;flat varying vec3 sunV;uniform float uFire;
