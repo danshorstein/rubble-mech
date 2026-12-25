@@ -15,7 +15,7 @@ function puffMat(fire,sunC,skyC){return new THREE.ShaderMaterial({transparent:tr
   vertexShader:MOVE+/*glsl*/`uniform vec3 uSun;varying vec2 vUv;varying float age,vShow,vY;flat varying float seed;varying vec3 vT;flat varying vec3 sunV;uniform float uFire;
   void main(){float t=uTime-pA.w;age=t/pB.w;seed=pD.w;vUv=uv;vT=pC.rgb;float q=clamp(age,0.,1.);float s=pC.w*(1.+pD.x*(1.-pow(1.-q,2.5)));float a=seed*6.28+age*(seed-.5)*1.6;vec3 w=flyTo(t);w.y=max(w.y,s*.35);
   vec4 c=viewMatrix*vec4(w,1.);c.xy+=mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy*s;sunV=(viewMatrix*vec4(uSun,0.)).xyz;vY=(inverse(viewMatrix)*c).y;
-  vShow=smoothstep(0.,uFire>.5?.03:.09,q)*pow(1.-q,1.3)*(uFire>.5?.95:.8)*smoothstep(3.,14.,-c.z);gl_Position=projectionMatrix*c;if(age<0.||age>=1.||vShow<.004)gl_Position=vec4(2.,2.,2.,1.);}`,
+  vShow=smoothstep(0.,uFire>.5?.03:.09,q)*pow(1.-q,1.3)*(uFire>.5?.95:.8)*smoothstep(3.,14.,-c.z)*smoothstep(1.,.5,s/max(-c.z,.1));gl_Position=projectionMatrix*c;if(age<0.||age>=1.||vShow<.004)gl_Position=vec4(2.,2.,2.,1.);}`,
   fragmentShader:/*glsl*/`uniform sampler2D tNoise;uniform float uFire;uniform vec3 sunC,skyC;varying vec2 vUv;varying float age,vShow,vY;flat varying float seed;varying vec3 vT;flat varying vec3 sunV;
   void main(){vec2 p=vUv*2.-1.;float r=length(p);if(r>1.25)discard;float n=texture2D(tNoise,vUv*.55+seed*7.+age*.05).r,n2=texture2D(tNoise,vUv*1.3-seed*3.-age*.12).r;
   float body=1.-smoothstep(.25,1.,r+(n-.5)*.9+(n2-.5)*.45);float a=smoothstep(.02,.55,body)*vShow*smoothstep(-.1,1.6,vY);if(a<.004)discard;
@@ -45,7 +45,7 @@ export class Fx{
     this.heaps=new THREE.InstancedMesh(G.heap,heap,240);this.heaps.count=0;this.heaps.castShadow=this.heaps.receiveShadow=true;this.heaps.frustumCulled=false;scene.add(this.heaps);this.hi=-1;
     this.mt=new THREE.Matrix4();this.sc=V();this.dq=new THREE.Quaternion();
   }
-  emit(g,p,v,size,c,life,grow=1,lift=0,drag=1){if(g===this.dust){if(TOWN.sea){if(p.y<5&&depth(p.x,p.z)>0){c=[.85,.95,1];life*=.6}}else if(TOWN.snow&&p.y<4)c=[.92,.95,1]}g.add(p,v,size,c,life,grow,lift,drag)}
+  emit(g,p,v,size,c,life,grow=1,lift=0,drag=1){if(this.thin&&(g===this.dust||g===this.smoke)&&rnd()<.55)return;if(g===this.dust){if(TOWN.sea){if(p.y<5&&depth(p.x,p.z)>0){c=[.85,.95,1];life*=.6}}else if(TOWN.snow&&p.y<4)c=[.92,.95,1]}g.add(p,v,size,c,life,grow,lift,drag)}
   flash(p,power,reach=45,c=[1,.55,.22],life=.5){this.flashes.push({p:p.clone(),power,reach,c,life,t:life});if(this.flashes.length>6)this.flashes.shift()}
   quake(p,a){const d=this.cam?p.distanceTo(this.cam.position):50;this.shake=Math.min(1,this.shake+a*clamp(1.25-d/170,.08,1))}
   throw(p,v,s){const i=this.ri=(this.ri+1)%this.N,r=this.rocks[i];r.p.copy(p);r.v.copy(v);r.s=s;r.w=rr(2,8);r.ax.copy(r3(1)).normalize();r.q.setFromAxisAngle(r.ax,rnd()*TAU);r.on=true;const m=this.rm[i%3];m.count=Math.max(m.count,(i/3|0)+1)}

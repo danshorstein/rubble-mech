@@ -12,7 +12,10 @@ const lin=c=>c.map(x=>Math.pow(x,2.2));
 const BIT=[1,2,4,8,16,32,16,32,4,8,2,1,2,1,4,8,32,16,32,16,4,8,1,2]; // which side of a turned piece faces each way
 const FACE=[[0,1],[1,0],[0,-1],[-1,0]]; // which way a turned wall looks (x,z)
 
-export const VERT=/*glsl*/`attribute vec4 iA,iB;attribute vec3 aId;varying vec3 vId,lp,ln,lcam;varying vec2 vU;flat varying vec4 inst;`;
+// a wall between the camera and the mech folds away, so you always see yourself. Its shadow stays
+const CUT=/*glsl*/`if(uCut>0.){vec3 ab=uCutB-uCutA;float d=distance(iA.xyz,uCutA+ab*clamp(dot(iA.xyz-uCutA,ab)/dot(ab,ab),0.,1.));P=mix(iA.xyz,P,smoothstep(uCut-1.,uCut+1.5,d));}
+`;
+export const VERT=/*glsl*/`uniform vec3 uCutA,uCutB;uniform float uCut;attribute vec4 iA,iB;attribute vec3 aId;varying vec3 vId,lp,ln,lcam;varying vec2 vU;flat varying vec4 inst;`;
 const BODY=/*glsl*/`{float a=iA.w*1.5707963,c=cos(a),s=sin(a);lp=P;ln=N;vId=aId;vU=uv;inst=iB;inst.x+=iA.y*64.;vec3 rel=transpose(mat3(modelMatrix))*(cameraPosition-modelMatrix[3].xyz)-iA.xyz;lcam=vec3(c*rel.x-s*rel.z,rel.y,s*rel.x+c*rel.z);
 if(iA.w<0.)P=vec3(0.);P=vec3(c*P.x+s*P.z,P.y,-s*P.x+c*P.z)+iA.xyz;N=vec3(c*N.x+s*N.z,N.y,-s*N.x+c*N.z);}`;
 const FRAG=/*glsl*/`
@@ -124,7 +127,7 @@ export class City{
   constructor(scene){
     this.scene=scene;this.root=new THREE.Group();scene.add(this.root);this.builds=[];this.blocks=[];this.hoods=[];this.sections=[];this.wait=new Set();this.total=0;this.gone=0;this.dirty=true;this.castDirty=true;this.mapsDue=0;this.rect=null;this.sky=null;this.fx=null;this.onFall=null;this.onKill=null;this.street=null;
     const un={tWall:{value:TEX.walls},tWallN:{value:TEX.wallsN},uTint:{value:STYLES.map(s=>new THREE.Vector3(...lin(s[1])))},uGlass:{value:STYLES.map(s=>new THREE.Vector3(...lin(s[3])))},uKind:{value:STYLES.map(s=>new THREE.Vector4(s[0],s[4],ROUGH[s[0]],0))},uType:{value:STYLES.map(s=>s[2])},uPaint:{value:PAINTS.map(p=>new THREE.Vector3(...lin(p)))}};
-    const make=b=>surface({name:'building'+b,vert:VERT.replace('flat varying','attribute float iM;flat varying float iMask;flat varying'),varying:'',body:BODY.replace('inst=iB;','inst=iB;iMask=iM;'),frag:'varying vec3 vId,lp,ln,lcam;varying vec2 vU;flat varying vec4 inst;flat varying float iMask;\n'+FRAG,uniforms:un,defines:{BROKEN:b}});
+    const make=b=>surface({name:'building'+b,vert:VERT.replace('flat varying','attribute float iM;flat varying float iMask;flat varying'),varying:'',body:BODY.replace('inst=iB;','inst=iB;iMask=iM;'),frag:'varying vec3 vId,lp,ln,lcam;varying vec2 vU;flat varying vec4 inst;flat varying float iMask;\n'+FRAG,uniforms:un,cut:CUT,defines:{BROKEN:b}});
     this.whole=make(0);this.open=make(1);this.block=surface({name:'block',depth:false,vert:'attribute vec4 iA,iB;attribute float iM;varying vec3 lp;flat varying vec3 ln,size;flat varying vec4 inst;',body:BLOCKV,frag:'varying vec3 lp;flat varying vec3 ln,size;flat varying vec4 inst;\n'+BLOCKF,uniforms:un});
     const bg=new THREE.BoxGeometry(1,1,1).translate(0,.5,0),ix=[...bg.index.array];ix.splice(18,6);bg.setIndex(ix);this.cube=bg; // no underside
     this.sets=new Map();this.shSets=new Map();this.frus=new THREE.Frustum();this.last=V(1e9,0,0);this.lastC=V(1e9,0,0);this.pv=new THREE.Matrix4();this.seen=0;this.vis=[];this.camera=null;

@@ -4,7 +4,7 @@ const C=0,B=1,M=2,P=3; // wall pictures: concrete, brick, brushed panels, plaste
 export const LIST=[
 {id:'downtown',name:'Downtown',about:'Giant skyscrapers at sunset',seed:11,home:[18,22],look:0,
   sky:'sky',at:.60461,up:17,sun:[1,.80,.58],bright:26,amb:1.25,fog:[.60,.60,.68],haze:[1.9,1.4,1.0],dense:.0018,disc:[1,.72,.42,22,.9,.22],bounce:[.72,.74,.86],beam:[4.2,3.1,2.0],mist:[.50,.52,.62],puff:[[1,.72,.45],[.34,.34,.37]],post:[.62,1.3,1.22,.055],wet:1,range:1500},
-{id:'beach',name:'Beach',about:'Hotels, palm trees and a sea you can wade into',seed:5,home:[26,19],look:-.75,sea:true,cover:'sand',
+{id:'beach',name:'Beach',about:'Hotels, palm trees and a sea you can wade into',seed:5,home:[26,19],look:.75,sea:true,cover:'sand',
   sky:'sky_beach',at:.5947,up:48,sun:[1,.95,.84],bright:19,amb:2.0,fog:[.42,.62,.80],haze:[.55,.48,.36],dense:.00085,disc:[1,.94,.8,60,.5,.06],bounce:[.62,.78,1.0],beam:[3.0,2.8,2.4],mist:[.45,.64,.80],puff:[[.95,.86,.70],[.42,.46,.50]],post:[.60,1.26,1.32,.045],wet:0,range:3000,
   walk:'.50,.44,.35',kerb:'.62,.58,.50',tall:[8,2,6,0,4,9],
   styles:[[P,[1,.62,.66],3,[.05,.12,.15],.05],[P,[.55,.88,.80],1,[.05,.10,.12],.05],[P,[1,.95,.84],3,[.04,.13,.18],.05],[P,[1,.82,.45],0,[.05,.09,.11],.05],[P,[.62,.82,.96],3,[.04,.12,.18],.05],[P,[1,.68,.50],1,[.05,.09,.10],.05],[P,[1,1,.98],3,[.03,.14,.20],.05],[P,[.78,.70,.92],0,[.05,.08,.12],.05],[M,[.85,.90,.92],2,[.03,.17,.22],.05],[P,[1,.90,.78],5,[.04,.12,.16],.05],[P,[.98,.58,.50],5,[.04,.10,.14],.05],[P,[.72,.92,.92],4,[.04,.12,.16],.05],[P,[.93,.76,.48],0,[.10,.07,.04],0]],

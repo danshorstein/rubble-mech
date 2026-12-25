@@ -20,6 +20,7 @@ export const Q={...LEVELS[phone?'Medium':'High'],name:phone?'Medium':'High'};
 export const SUN=V(.52,0,-.85).normalize().multiplyScalar(Math.cos(TOWN.up*Math.PI/180)).setY(Math.sin(TOWN.up*Math.PI/180));
 export const U={ // shared by every material
   uTime:{value:0},uSun:{value:SUN},uGrid:{value:new THREE.Vector2(47,75)},
+  uCutA:{value:new THREE.Vector3()},uCutB:{value:new THREE.Vector3()},uCut:{value:0},
   tHigh:{near:200,items:190,soft:4,value:null},tSky:{value:null},tShade:{value:null},tNoise:{value:null},
   uNear:{value:new THREE.Vector3()},uRange:{value:50},
   uFog:{value:new THREE.Color(...TOWN.fog)},uHaze:{value:new THREE.Color(...TOWN.haze)},uDense:{value:TOWN.dense},tLamp:{value:null},uFlash:{value:new THREE.Vector4()},uFlashC:{value:new THREE.Color()}};
@@ -93,13 +94,13 @@ const chunk=THREE.ShaderChunk;
 const NORMAL=/*glsl*/`
   if(sBump.z<2.){vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition);vec2 s0=dFdx(sUv),s1=dFdy(sUv);vec3 q1p=cross(q1,normal),q0p=cross(normal,q0);vec3 T=q1p*s0.x+q0p*s1.x,B=q1p*s0.y+q0p*s1.y;float det=max(dot(T,T),dot(B,B));float k=det==0.?0.:inversesqrt(det);normal=normalize(T*(sBump.x*k)+B*(sBump.y*k)+normal*sBump.z);}
 `;
-export function surface({vert='',body='',pars='',varying='',uniforms={},defines={},frag,side,depth=true,name}){
+export function surface({vert='',body='',pars='',varying='',uniforms={},defines={},frag,cut='',side,depth=true,name}){
   const m=new THREE.MeshStandardMaterial({side:side??THREE.FrontSide});m.fog=false;m.name=name||'';
   const tune=(sh,shadow)=>{
     Object.assign(sh.uniforms,U,uniforms);sh.defines={...(sh.defines||{})};
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;uniform float uTime;\n'+varying+'\n'+vert)
       .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nvec3 P=position;vec3 N=objectNormal;\n'+body+'\nobjectNormal=N;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\n'+(shadow?'vec3 N=vec3(0.);vec3 P=position;\n'+body+'\n':'')+'transformed=P;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n'+(shadow?'vec3 N=vec3(0.);vec3 P=position;\n'+body+'\n':cut)+'transformed=P;')
       .replace('#include <project_vertex>','#include <project_vertex>\nvec4 w4=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nw4=instanceMatrix*w4;\n#endif\nvW=(modelMatrix*w4).xyz;');
   };
   m.defines={STANDARD:'',...defines};
