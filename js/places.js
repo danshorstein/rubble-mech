@@ -1,5 +1,5 @@
 // Things that only stand in some cities: palms, pines, umbrellas, boats, snowmen, the big wheel, neon billboards, pitched roofs, mountains, falling snow.
-import {THREE,V,rng,clamp,lerp,smooth,TAU,U,TEX,Q,phone,TOWN,surface} from './core.js';import {coast} from './themes.js';
+import {THREE,V,rng,clamp,lerp,smooth,TAU,U,TEX,Q,phone,TOWN,LOOK,surface} from './core.js';import {coast} from './themes.js';import {MORE} from './places2.js';
 export const HEAD='void surf(inout vec3 col,inout float rough,inout float metal,inout vec3 glow,inout float occ,inout vec3 bump,inout float mirror,inout vec2 suv){';
 export const PUT='{float c=cos(iA.w),s=sin(iA.w);P*=iB.x;P=vec3(c*P.x+s*P.z,P.y,-s*P.x+c*P.z)+iA.xyz;N=vec3(c*N.x+s*N.z,N.y,-s*N.x+c*N.z);}';
 // colours by number: 0 bark, 1 leaves, 2 stripes, 3 orange, 4 dark, 5 white, 6 painted, 7 wood, 8 gold, 9 ice, 10 rainbow round a wheel, 11 lit screen, 12 straw, 13 red, 14 lamp
@@ -33,19 +33,24 @@ const MAKE={
   p_eyes(k){for(const z of[-6.05,6.05]){for(const s of[-1,1])k.add(new THREE.CylinderGeometry(1.25,1.25,.5,18).rotateX(Math.PI/2).translate(s*2.7,0,z),LAMP);k.box(6.4,.55,.4,0,-3.4,z,LAMP)}k.tube(.16,.1,7,0,7.6,0,DARK,6);k.ball(.8,0,11.2,0,LAMP,10)},
   p_bot(k){k.box(2.6,.6,2.6,0,.3,0,DARK);for(const s of[-1,1]){k.box(.6,1.5,.7,s*.5,1.3,0,PAINT);k.box(.42,1.9,.5,s*1.25,2.9,.1,PAINT);k.ball(.14,s*.3,4.62,.55,LAMP,6)}k.box(1.9,1.9,1.1,0,3,0,PAINT);k.box(1.3,1.0,1,0,4.6,0,WHITE);k.box(.9,.5,.08,0,3.2,.58,SCREEN);k.tube(.05,.05,.7,0,5.4,0,DARK,5);k.ball(.14,0,5.8,0,LAMP,6)},
   p_tube(k){k.add(new THREE.TorusGeometry(1.1,.4,8,16).rotateX(Math.PI/2).translate(0,.25,0),STRIPE)}};
-const IN={downtown:[],beach:['p_palm','p_umbrella','p_boat','p_hut','p_wheel','p_beacon','p_tube'],snow:['p_pine','p_man','p_xmas','p_gift'],neon:['p_sign','p_eyes','p_bot','p_beacon']};
+const IN={downtown:[],beach:['p_palm','p_umbrella','p_boat','p_hut','p_wheel','p_beacon','p_tube'],snow:['p_pine','p_man','p_xmas','p_gift'],neon:['p_sign','p_eyes','p_bot','p_beacon'],desert:['p_palm','p_cactus','p_jar','p_camel','p_obelisk','p_dome','p_pharaoh'],jungle:['p_jungle','p_giant','p_fern','p_totem','p_idol'],moon:['p_pod','p_solar','p_flag','p_rover','p_rock','p_ship','p_dome','p_nose','p_dish','p_bubble']};
 export function extras(){ // shapes and the one material they share
-  const geo={};for(const n of IN[TOWN.id]){const k=new Kit();MAKE[n](k);geo[n]=k.done()}
+  const geo={};for(const n of IN[TOWN.id]){const k=new Kit();(MAKE[n]||MORE[n])(k);geo[n]=k.done()}
   const mat=surface({name:'extra',side:THREE.DoubleSide,vert:'attribute vec4 iA,iB;attribute vec3 aId;varying vec3 vId,vT,lp,wn;',
-    body:/*glsl*/`vId=aId;vT=iB.yzw;lp=P;if(aId.y>.5&&aId.y<1.5){float a=uTime*.14,c=cos(a),s=sin(a);P.y-=17.;P.xy=vec2(c*P.x-s*P.y,s*P.x+c*P.y);P.y+=17.;N.xy=vec2(c*N.x-s*N.y,s*N.x+c*N.y);}
+    body:/*glsl*/`vId=aId;vT=iB.yzw;lp=P;if(aId.x<17.5&&aId.y>.5&&aId.y<1.5){float a=uTime*.14,c=cos(a),s=sin(a);P.y-=17.;P.xy=vec2(c*P.x-s*P.y,s*P.x+c*P.y);P.y+=17.;N.xy=vec2(c*N.x-s*N.y,s*N.x+c*N.y);}
       if(aId.x<1.5){float hh=max(P.y-1.,0.);P.x+=sin(uTime*1.2+iA.x*.3+iA.z*.2+P.z*.5)*hh*hh*.0016;}`+PUT+'wn=N;'+(TOWN.sea?'if(iA.y<-.05){float w=uTime*.9+iA.x*.05;P.y+=sin(w)*.35;P.x+=(P.y-iA.y)*sin(w*.8)*.05;P.z+=(P.y-iA.y)*cos(w*.7)*.04;}':''),
     frag:'varying vec3 vId,vT,lp,wn;'+HEAD+/*glsl*/`int id=int(vId.x+.5);rough=.7;col=vT;
-      if(id==0){col=vec3(.20,.13,.08)*(.75+.5*step(.5,fract(lp.y*2.6)));rough=.95;}
+      if(id==0){${TOWN.id==='jungle'?'float a=n3(lp*vec3(3.,.7,3.)),b=n3(vW*.7);col=mix(vec3(.17,.125,.085)*(.5+a),vec3(.05,.09,.02),smoothstep(.5,.7,b));':'col=vec3(.20,.13,.08)*(.75+.5*step(.5,fract(lp.y*2.6)));'}rough=.95;}
       else if(id==1){float a=n3(vW*2.1),b=n3(vW*6.3+20.);col=vT*(.6+.6*a+.35*b);rough=.85;occ=.7+.3*b;}
       else if(id==2)col=mix(vec3(.88),vT,step(.5,fract(atan(lp.x,lp.z)/6.2832*7.)));else if(id==3)col=vec3(.9,.26,.03);else if(id==4)col=vec3(.022,.024,.028);else if(id==5){col=vec3(.82,.84,.87);rough=.6;}
-      else if(id==7)col=vec3(.30,.17,.08)*(.8+.4*n3(lp*vec3(9.,2.,9.)));else if(id==8){col=vec3(.9,.58,.12);metal=.7;rough=.3;}else if(id==12)col=vec3(.50,.36,.14)*(.6+.8*n3(lp*vec3(7.,2.,7.)));else if(id==13)col=vec3(.6,.05,.03);
+      else if(id==7)col=vec3(.30,.17,.08)*(.8+.4*n3(lp*vec3(9.,2.,9.)));else if(id==8){col=${TOWN.pull?'vec3(.55)':'vec3(.9,.58,.12)'};metal=.7;rough=.3;}else if(id==12)col=vec3(.50,.36,.14)*(.6+.8*n3(lp*vec3(7.,2.,7.)));else if(id==13)col=vec3(.6,.05,.03);
       else if(id==10){col=.5+.5*cos(6.2832*(vId.z+vec3(0.,.33,.67)));col*=col;rough=.3;if(vId.y>1.5)glow=col*(1.2+sin(uTime*3.+vId.z*40.));}
       else if(id==14){col=vec3(.9);glow=vT*4.5;}
+      else if(id==15){float a=n3(vW*1.1),b=n3(vW*5.);col=${TOWN.id==='jungle'?'mix(vec3(.21,.215,.17),vec3(.33,.32,.26),a)*(.65+.5*b);{float g=smoothstep(.46,.72,n3(vW*.27+4.)+wn.y*.3);col=mix(col,mix(vec3(.04,.085,.018),vec3(.09,.14,.03),b),g*.85);}':TOWN.id==='moon'?'vec3(.26,.255,.25)*(.6+.5*a+.3*b)':'mix(vec3(.50,.35,.20),vec3(.66,.49,.30),a)*(.72+.42*b)'};rough=.95;}
+      else if(id==16){col=vec3(.02,.07,.09);rough=.05;metal=.85;mirror=.8;float v=pow(1.-abs(dot(normalize(cameraPosition-vW),normalize(wn))),2.);glow=mix(vec3(.02,.10,.05)*(.4+n3(vW*.5)),vec3(.05,.12,.2),v)*1.2;}
+      else if(id==17){vec2 q=fract(vec2(lp.x*2.4,length(vec2(lp.z,lp.y-1.7))*2.4));float w=step(.06,min(q.x,q.y));col=mix(vec3(.45),vec3(.012,.025,.10),w);metal=.6*w;rough=.18;}
+      else if(id==18){vec2 q=fract(vId.yz)-.5;float a=n2(vId.yz*.33+vT.xy*3.),b=n2(vId.yz*.83+.3);if(length(q)*.95+(.5-a)*.7+(.5-b)*.9>.38)discard;col=vT*(.45+.75*b)*(.75+.5*n3(vW*1.3));rough=.8;suv=vW.xz;bump=vec3((b-.5)*.9,(a-.5)*.9,1.);occ=.55+.45*smoothstep(.15,.7,b);}
+      else if(id==19){float a=n3(lp*3.3);col=vec3(.80,.50,.13)*(.7+.5*a);metal=.9;rough=.28;suv=lp.xy+lp.z;bump=vec3((a-.5)*2.2,(n3(lp*3.3+7.)-.5)*2.2,1.);}
       #if NIGHT
       if(id==11){vec2 q=vec2(lp.x,lp.y-4.6);float k=fract(vT.z*7.31+floor(uTime*.22+vT.z*9.)*.37);vec3 a=neon(floor(k*37.)),b=neon(floor(k*91.)+2.);vec2 g=floor(q*5.)/5.;float t=uTime*1.6;float m;
         if(k<.25)m=step(.5,fract(length(g*vec2(.8,1.3))-t*.4));else if(k<.5)m=step(.45,n2(vec2(g.x*.09+floor(t*2.)*.05,vT.z)))*step(abs(g.y),1.1);else if(k<.75)m=step(g.y+2.,2.+1.6*sin(g.x*1.5+t));else m=step(length(g-vec2(sin(t)*2.2,abs(cos(t*1.7))*1.6-1.)),.75);
@@ -71,12 +76,14 @@ export function roofs(){
 export function hills(scene,edge){
   const r=rng(9),N=64,grid=Float32Array.from({length:N*N},()=>r()),at=(x,y)=>{const a=Math.floor(x),b=Math.floor(y);let f=x-a,h=y-b;f=f*f*(3-2*f);h=h*h*(3-2*h);const q=(i,j)=>grid[((b+j)%N+N)%N*N+((a+i)%N+N)%N];return lerp(lerp(q(0,0),q(1,0),f),lerp(q(0,1),q(1,1),f),h)};
   const ridge=(x,z)=>{let o=0,a=1,f=.0042;for(let i=0;i<4;i++){o+=a*(1-Math.abs(at(x*f+9,z*f+i*7)*2-1));a*=.5;f*=2.1}return o/1.9},R=20,A=phone?150:240,pos=[],ix=[];
-  for(let j=0;j<R;j++)for(let i=0;i<=A;i++){const t=i*TAU/A,m=Math.max(Math.abs(Math.cos(t)),Math.abs(Math.sin(t))),d=edge+60+j*j*3.4+j*18,k=lerp(1/m,1.22,smooth(0,R*.7,j)),x=Math.cos(t)*d*k,z=Math.sin(t)*d*k;let up=smooth(0,R*.75,j);let y=TOWN.sea?up*(30+150*ridge(x,z)**2):up*(40+420*ridge(x,z)**2.2);if(TOWN.sea)y*=smooth(-60,-520,x-coast(z));pos.push(x,y-3,z)}
+  for(let j=0;j<R;j++)for(let i=0;i<=A;i++){const t=i*TAU/A,m=Math.max(Math.abs(Math.cos(t)),Math.abs(Math.sin(t))),d=edge+60+j*j*3.4+j*18,k=lerp(1/m,1.22,smooth(0,R*.7,j)),x=Math.cos(t)*d*k,z=Math.sin(t)*d*k;let up=smooth(0,R*.75,j);let y=LOOK.rise?LOOK.rise(up,ridge(x,z)):TOWN.sea?up*(30+150*ridge(x,z)**2):up*(40+420*ridge(x,z)**2.2);if(TOWN.sea)y*=smooth(-60,-520,x-coast(z));pos.push(x,y-3,z)}
   for(let j=0;j<R-1;j++)for(let i=0;i<A;i++){const a=j*(A+1)+i,b=a+A+1;ix.push(a,a+1,b,b,a+1,b+1)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();
-  const m=new THREE.Mesh(g,surface({name:'hills',side:THREE.DoubleSide,depth:false,vert:'varying vec3 wn;',body:'wn=N;',frag:'varying vec3 wn;'+HEAD+/*glsl*/`if(vW.y<-2.6)discard;vec3 g=normalize(wn);g*=sign(g.y+.001);float a=n2(vW.xz*.00043),b=mix(n2(vW.xz*.0019+.3),n2(vW.zx*.0031+vW.y*.0011),.5),c=mix(n2(vW.xz*.0127+a),n2(vW.zx*.0089+b),.5);
+  const m=new THREE.Mesh(g,surface({name:'hills',defines:LOOK.hills?{MADE:1}:{},side:THREE.DoubleSide,depth:false,vert:'varying vec3 wn;',body:'wn=N;',frag:'varying vec3 wn;'+HEAD+/*glsl*/`if(vW.y<-2.6)discard;vec3 g=normalize(wn);g*=sign(g.y+.001);float a=n2(vW.xz*.00043),b=mix(n2(vW.xz*.0019+.3),n2(vW.zx*.0031+vW.y*.0011),.5),c=mix(n2(vW.xz*.0127+a),n2(vW.zx*.0089+b),.5);
     #if SNOW
       float wood=smoothstep(.52,.6,a*.6+b*.5+.12-vW.y*.0016);col=mix(vec3(.78,.84,.94)*(.86+.2*b),vec3(.10,.115,.14),smoothstep(.80,.62,g.y+(b-.5)*.3));col=mix(col,vec3(.035,.065,.055)*(.5+c)+vec3(.2)*step(.62,c),wood*.85);
+    #elif defined(MADE)
+      ${LOOK.hills||''}
     #else
       col=mix(vec3(.10,.17,.045),vec3(.04,.095,.03),smoothstep(.4,.6,a*.5+c*.5))*(.7+.6*b);col=mix(col,vec3(.30,.25,.17),smoothstep(.78,.62,g.y));
     #endif

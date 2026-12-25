@@ -45,7 +45,7 @@ export class Fx{
     this.heaps=new THREE.InstancedMesh(G.heap,heap,240);this.heaps.count=0;this.heaps.castShadow=this.heaps.receiveShadow=true;this.heaps.frustumCulled=false;scene.add(this.heaps);this.hi=-1;
     this.mt=new THREE.Matrix4();this.sc=V();this.dq=new THREE.Quaternion();
   }
-  emit(g,p,v,size,c,life,grow=1,lift=0,drag=1){if(this.thin&&(g===this.dust||g===this.smoke)&&rnd()<.55)return;if(g===this.dust){if(TOWN.sea){if(p.y<5&&depth(p.x,p.z)>0){c=[.85,.95,1];life*=.6}}else if(TOWN.snow&&p.y<4)c=[.92,.95,1]}g.add(p,v,size,c,life,grow,lift,drag)}
+  emit(g,p,v,size,c,life,grow=1,lift=0,drag=1){if(this.thin&&(g===this.dust||g===this.smoke)&&rnd()<.55)return;if(g===this.dust){if(TOWN.sea){if(p.y<5&&depth(p.x,p.z)>0){c=[.85,.95,1];life*=.6}}else if(TOWN.snow&&p.y<4)c=[.92,.95,1];else if(TOWN.dirt&&p.y<4)c=TOWN.dirt}if(TOWN.pull&&lift<0)lift*=TOWN.pull;g.add(p,v,size,c,life,grow,lift,drag)}
   flash(p,power,reach=45,c=[1,.55,.22],life=.5){this.flashes.push({p:p.clone(),power,reach,c,life,t:life});if(this.flashes.length>6)this.flashes.shift()}
   quake(p,a){const d=this.cam?p.distanceTo(this.cam.position):50;this.shake=Math.min(1,this.shake+a*clamp(1.25-d/170,.08,1))}
   throw(p,v,s){const i=this.ri=(this.ri+1)%this.N,r=this.rocks[i];r.p.copy(p);r.v.copy(v);r.s=s;r.w=rr(2,8);r.ax.copy(r3(1)).normalize();r.q.setFromAxisAngle(r.ax,rnd()*TAU);r.on=true;const m=this.rm[i%3];m.count=Math.max(m.count,(i/3|0)+1)}
@@ -71,7 +71,7 @@ export class Fx{
     this.shake=Math.max(0,this.shake-dt*2.2);let best=null,top=0;for(let i=this.flashes.length-1;i>=0;i--){const f=this.flashes[i];f.t-=dt;if(f.t<=0){this.flashes.splice(i,1);continue}const e=f.power*Math.pow(f.t/f.life,2);if(e>top){top=e;best=f}}
     if(best){U.uFlash.value.set(best.p.x,best.p.y,best.p.z,1/best.reach);U.uFlashC.value.setRGB(...best.c).multiplyScalar(top*.55)}else{U.uFlash.value.set(0,-500,0,1);U.uFlashC.value.setRGB(0,0,0)}
     for(let i=this.burning.length-1;i>=0;i--){const b=this.burning[i];b[1]-=dt;if(rnd()<dt*9)this.emit(this.fire,r3(1.3*b[2]).add(b[0]),V(0,5,0),rr(.9,1.7)*b[2],[.3,.27,.25],1.1,.6,5,.6);if(rnd()<dt*3.2*Q.puffs)this.emit(this.smoke,V(0,3,0).add(b[0]),r3(1).add(V(1.5,8,.8)),2.2*b[2],[.13,.12,.12],8.5,3.2,1.2,.35);if(b[1]<=0)this.burning.splice(i,1)}
-    let moved=false;for(let i=0;i<this.N;i++){const r=this.rocks[i];if(!r.on)continue;moved=true;r.v.y-=22*dt;r.p.addScaledVector(r.v,dt);r.q.premultiply(this.dq.setFromAxisAngle(r.ax,r.w*dt));
+    let moved=false;for(let i=0;i<this.N;i++){const r=this.rocks[i];if(!r.on)continue;moved=true;r.v.y-=22*(TOWN.pull||1)*dt;r.p.addScaledVector(r.v,dt);r.q.premultiply(this.dq.setFromAxisAngle(r.ax,r.w*dt));
       if(r.p.y<r.s*.45){r.p.y=r.s*.45;if(r.v.y<-9&&r.s>1.2)this.emit(this.dust,r.p,r3(2),1.8,[.68,.61,.53],2,1.4,.3,1);r.v.set(r.v.x*.55,-r.v.y*.28,r.v.z*.55);r.w*=.6;if(r.v.lengthSq()<1.44)r.on=false}
       this.rm[i%3].setMatrixAt(i/3|0,this.mt.compose(r.p,r.q,this.sc.setScalar(r.s)))}
     if(moved)for(const m of this.rm)m.instanceMatrix.needsUpdate=true;for(const p of this.pools)p.send();

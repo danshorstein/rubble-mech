@@ -1,6 +1,6 @@
 // Shared pieces: settings, maths, loading, and the lighting every surface uses.
-import * as THREE from 'three';import {TOWN,NEON,COAST} from './themes.js';
-export {THREE,TOWN};
+import * as THREE from 'three';import {TOWN,NEON,COAST} from './themes.js';import {LOOKS} from './looks.js';
+export {THREE,TOWN};export const LOOK=LOOKS[TOWN.id]||{};
 export const S=4,BLOCK=9,STREET=5,PITCH=14;
 export const clamp=(x,a,b)=>x<a?a:x>b?b:x,lerp=(a,b,t)=>a+(b-a)*t,toward=(a,b,s)=>a<b?Math.min(b,a+s):Math.max(b,a-s);
 export const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
@@ -170,7 +170,7 @@ export async function load(){
     const uq=new Int16Array(buf,m.uat,m.n*2),uv=new Float32Array(m.n*2);for(let i=0;i<uv.length;i++)uv[i]=uq[i]/32767*m.us;g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
     g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf.slice(m.iat,m.iat+m.tris*6)),1));g.computeBoundingSphere();G[n]=g;
   }
-  p.data=null;(await import('./garage.js')).build();
+  p.data=null;(await import('./garage.js')).build();(await import('./scenery.js')).build(G);
   TEX.walls=stack([...names.map(n=>pics[n+'_c']),pics.roof_c],Q.tex,true);TEX.wallsN=stack(names.map(n=>pics[n+'_n']),Q.tex,false);
   for(const n of ['cracked_c','road_c','road_n','paving_c','paving_n','rubble_c','rubble_n','metal_c','metal_n','rust_c'])TEX[n]=tex(pics[n],n.endsWith('_c'),n.startsWith('road')||n.startsWith('paving')?8:4);
   if(TOWN.cover){TEX.cover_c=tex(pics[TOWN.cover+'_c'],true,8);TEX.cover_n=tex(pics[TOWN.cover+'_n'],false,4)}
@@ -181,9 +181,9 @@ export async function load(){
   const et=new THREE.DataTexture(out,w,h,THREE.RGBAFormat,THREE.HalfFloatType);et.mapping=THREE.EquirectangularReflectionMapping;et.minFilter=et.magFilter=THREE.LinearFilter;et.needsUpdate=true;TEX.env=et;
   U.tNoise.value=noise();
 }
-function dusk(){ // Neon Night's sky is painted: city glow along the bottom, thin cloud, dark blue above. The shader adds stars and a moon
+function dusk(){ // some skies are painted here. Neon Night's is painted: city glow along the bottom, thin cloud, dark blue above. The shader adds stars and a moon
   const w=512,h=256,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),m=x.createImageData(w,h),r=rng(6),g=Float32Array.from({length:4096},()=>r()),at=(u,v)=>{const a=Math.floor(u),b=Math.floor(v),f=smooth(0,1,u-a),k=smooth(0,1,v-b),q=(i,j)=>g[((b+j)&63)*64+((a+i)%64+64)%64];return lerp(lerp(q(0,0),q(1,0),f),lerp(q(0,1),q(1,1),f),k)};
-  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const e=.5-(j+.5)/h,up=Math.max(e*2,0),n=(at(i/8,j/5)*.55+at(i/4,j/2.5+9)*.3+at(i/2,j/1.25+21)*.15),low=Math.exp(-up*5.5),cloud=smooth(.48,.72,n)*(.25+low),o=(j*w+i)*4,col=[.012+.17*low+.10*cloud,.017+.055*low+.045*cloud,.05+.20*low+.14*cloud];for(let k=0;k<3;k++)m.data[o+k]=255*Math.sqrt(col[k]/(1+col[k]))+rnd()-.5;m.data[o+3]=255}
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){if(LOOK.sky){const e=.5-(j+.5)/h,up=Math.max(e*2,0),n=at(i/8,j/5)*.52+at(i/4,j/2.5+9)*.27+at(i/2,j/1.25+21)*.14+at(i,j+5)*.07,col=LOOK.sky(up,n,e),o=(j*w+i)*4;for(let k=0;k<3;k++)m.data[o+k]=255*Math.sqrt(col[k]/(1+col[k]))+rnd()-.5;m.data[o+3]=255;continue}const e=.5-(j+.5)/h,up=Math.max(e*2,0),n=(at(i/8,j/5)*.55+at(i/4,j/2.5+9)*.3+at(i/2,j/1.25+21)*.15),low=Math.exp(-up*5.5),cloud=smooth(.48,.72,n)*(.25+low),o=(j*w+i)*4,col=[.012+.17*low+.10*cloud,.017+.055*low+.045*cloud,.05+.20*low+.14*cloud];for(let k=0;k<3;k++)m.data[o+k]=255*Math.sqrt(col[k]/(1+col[k]))+rnd()-.5;m.data[o+3]=255}
   x.putImageData(m,0,0);return Promise.resolve(c)}
 function glow(i){ // the light a sky gives, worked out from its picture
   const w=256,h=128,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(i,0,0,w,h);const d=x.getImageData(0,0,w,h).data,o=new Uint16Array(w*h*4),f=THREE.DataUtils.toHalfFloat;

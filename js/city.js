@@ -1,13 +1,24 @@
 // The breakable city: one grid of 4 m cells, two kilometres across. Same rules as the Mac game; the drawing is rebuilt for phones.
 // Every building is planned at the start (size, shape, colour). Its 4 m pieces are only worked out when you get near or hit it.
 // Nothing is ever forgotten, so what you knock down stays down. Close buildings are drawn piece by piece, the rest as plain blocks with painted windows.
-import {THREE,S,BLOCK,STREET,PITCH,clamp,rng,V,Q,G,U,TEX,TAU,SUN,TOWN,FLAGS,surface} from './core.js';import {coast,NEON} from './themes.js';
+import {THREE,S,BLOCK,STREET,PITCH,clamp,rng,V,Q,G,U,TEX,TAU,SUN,TOWN,LOOK,FLAGS,surface} from './core.js';import {coast,NEON} from './themes.js';
 // wall picture, tint, facade type, glass, chance a room is lit
 const C=0,B=1,M=2,P=3;
 const fill=(l,n)=>Array.from({length:n},(_,i)=>l[i%l.length]); // the shaders expect 13 styles and 6 paints
 const STYLES=TOWN.styles?fill(TOWN.styles,13):[[C,[.72,.74,.76],0,[.05,.07,.08],.16],[B,[.95,.72,.62],1,[.04,.05,.06],.22],[M,[.55,.58,.62],2,[.05,.10,.13],.2],[P,[.86,.80,.70],1,[.05,.06,.07],.18],[M,[.62,.62,.62],3,[.08,.08,.07],.14],[P,[.95,.95,.93],0,[.04,.06,.08],.16],[M,[.34,.42,.50],2,[.03,.13,.22],.24],[B,[.52,.42,.38],1,[.04,.05,.06],.26],[M,[.40,.46,.44],2,[.04,.12,.11],.2],[C,[.86,.80,.70],4,[.05,.06,.07],.2],[B,[.90,.78,.62],5,[.05,.06,.07],.24],[P,[.60,.66,.70],4,[.04,.07,.09],.2],[M,[.62,.44,.34],2,[.10,.07,.05],.22]];
 const PAINTS=TOWN.paints?fill(TOWN.paints,6):[[1,1,1],[1.05,.95,.82],[.80,.88,1],[.95,.78,.68],[.78,.82,.80],[1.1,1.05,.95]];
 const ROUGH=[.85,.9,.6,.88];
+// real walls are never as bright as a box of crayons: pull every tint part of the way to grey
+{const k=TOWN.mute??(TOWN.night?1:.58),dim=TOWN.night?1:.93;for(const s of STYLES){const l=s[1][0]*.3+s[1][1]*.59+s[1][2]*.11;s[1]=s[1].map(x=>(l+(x-l)*k)*dim)}}
+// weather: rain streaks, blotches, a dirty foot, floor lines and panels that do not quite match. Near and far walls use the same sum, so nothing pops
+const AGED=/*glsl*/`
+void aged(inout vec3 col,inout float rough,float st){float u=vW.x+vW.z,v=vW.y,px=max(fwidth(u),fwidth(v)),fine=1.-smoothstep(.05,.30,px),mid=1.-smoothstep(.6,3.,px);
+  float big=n2(vec2(u*.0053+st*.13,v*.0071)),run=n2(vec2(u*.049+st*.31,v*.0031)),run2=n2(vec2(u*.093,v*.0083+st*.2)),pat=n2(vec2(u,v)*.071+st*.37);
+  vec3 was=col;col*=mix(.76,1.12,big)*mix(.90,1.07,pat);float s=smoothstep(.50,.72,run*.55+run2*.5);col*=1.-.38*s;col=mix(col,col*vec3(1.04,.98,.90),big);
+  col*=1.+(h13(vec3(floor(u*.25),floor(v*.25),st))-.5)*.13*mid;float j=abs(fract(v*.25+.5)-.5)*4.,w=abs(fract(u*.25+.5)-.5)*4.;col*=1.-.42*fine*smoothstep(.045,.015,j);col*=1.-.22*fine*smoothstep(.035,.012,w);
+  float under=smoothstep(1.1,.0,fract(v*.25)*-4.+4.);col*=1.-.20*mid*under*(.4+run2);
+  col*=mix(.58,1.,smoothstep(-1.5,8.,v+pat*5.));rough=mix(rough,.95,s*.6);${TOWN.pull?'col=mix(was,col,.45);':''}}
+`;
 const lin=c=>c.map(x=>Math.pow(x,2.2));
 const BIT=[1,2,4,8,16,32,16,32,4,8,2,1,2,1,4,8,32,16,32,16,4,8,1,2]; // which side of a turned piece faces each way
 const FACE=[[0,1],[1,0],[0,-1],[-1,0]]; // which way a turned wall looks (x,z)
@@ -19,7 +30,7 @@ export const VERT=/*glsl*/`uniform vec3 uCutA,uCutB;uniform float uCut;attribute
 const BODY=/*glsl*/`{float a=iA.w*1.5707963,c=cos(a),s=sin(a);lp=P;ln=N;vId=aId;vU=uv;inst=iB;inst.x+=iA.y*64.;vec3 rel=transpose(mat3(modelMatrix))*(cameraPosition-modelMatrix[3].xyz)-iA.xyz;lcam=vec3(c*rel.x-s*rel.z,rel.y,s*rel.x+c*rel.z);
 if(iA.w<0.)P=vec3(0.);P=vec3(c*P.x+s*P.z,P.y,-s*P.x+c*P.z)+iA.xyz;N=vec3(c*N.x+s*N.z,N.y,-s*N.x+c*N.z);}`;
 const FRAG=/*glsl*/`
-uniform highp sampler2DArray tWall,tWallN;uniform vec3 uTint[13],uGlass[13],uPaint[6];uniform vec4 uKind[13];
+uniform sampler2D tSign;uniform highp sampler2DArray tWall,tWallN;uniform vec3 uTint[13],uGlass[13],uPaint[6];uniform vec4 uKind[13];
 void surf(inout vec3 col,inout float rough,inout float metal,inout vec3 glow,inout float occ,inout vec3 bump,inout float mirror,inout vec2 suv){
   int id=int(vId.r*5.+.5);float floorNo=floor(inst.x/64./4.);int mask=int(mod(inst.x,64.)+.5);mask=BROKEN==1?int(iMask+.5):0;int trim=int(iMask+.5)/64;mask=mask-(mask/64)*64;int st=int(mod(inst.w,16.)+.5),pt=int(inst.w/16.);float edge=9.,seedR=inst.y;suv=vU;
   #if BROKEN==1
@@ -34,8 +45,8 @@ void surf(inout vec3 col,inout float rough,inout float metal,inout vec3 glow,ino
     float seed=h13(vec3(seedR*97.,floorNo*53.,3.));vec3 paint=mix(vec3(.55,.5,.43),vec3(.32,.38,.42),fract(seed*7.));
     if(t==k.y)paint=d.y>0.?vec3(.7):vec3(.22,.17,.13);else if(t==k.z)paint*=.8*(.55+.45*step(.25,h13(floor(vec3(hp.x*1.2,hp.y*1.4+4.,seed*40.)))));
     float lit=step(1.-uKind[st].y,seed)*(mask>0?0.:1.);vec3 lamp=mix(vec3(1.,.72,.42),vec3(.85,.93,1.),step(.6,fract(seed*13.)));float shade=exp(-hp.z*.22);
-    float blind=step(lp.y,1.9-fract(seed*5.)*2.2*step(.55,fract(seed*3.)));
-    vec3 room=paint*(.075*shade+lit*lamp*(.75+.6*smoothstep(2.4,0.,length(hp-vec3(0.,1.9,2.2)))));room=mix(vec3(.30,.29,.26)*(.12+lit*.7),room,blind);
+    float blind=step(lp.y,1.9-fract(seed*5.)*2.2*step(.55,fract(seed*3.)));if(floorNo<.5){blind=0.;lit=max(lit,step(.38,seed)*(mask>0?0.:1.)*.8);}
+    vec3 room=paint*(.075*shade+lit*lamp*(.75+.6*smoothstep(2.4,0.,length(hp-vec3(0.,1.9,2.2)))));float slat=mix(.8,step(.28,fract(lp.y*7.)),1.-smoothstep(.02,.09,fwidth(lp.y)));if(floorNo<.5)blind=1.;room=mix(mix(vec3(.30,.29,.26),vec3(.26,.20,.13),step(.5,fract(seed*17.)))*(.10+lit*.55)*(.55+.45*slat),room,blind);
     #if NIGHT
       room*=1.25;if(lit>.5&&fract(seed*31.)>.72)room*=neon(floor(seed*577.))*1.5+.06;
     #endif
@@ -50,9 +61,17 @@ void surf(inout vec3 col,inout float rough,inout float metal,inout vec3 glow,ino
       #if SEA
         col=mix(col,vec3(.62,.55,.45),.65);
       #endif
+      ${LOOK.roof||''}
     }
     else{col=texture(tWall,vec3(vU,0.)).rgb*.62;bump=texture(tWallN,vec3(vU,0.)).xyz*2.-1.;rough=.85;}
-    col*=grime;
+    col*=grime;if(abs(ln.y)<.5&&id!=4)aged(col,rough,float(st));
+    ${LOOK.wall?`if(abs(ln.y)<.5&&id<4){float along=vW.x+vW.z,st1=float(st);${LOOK.wall}}`:''}
+    #if !NIGHT
+      if(mask==0&&inst.z<.3&&floorNo<.5){ // shops: a sign over the window, cloth over the door
+        float sg=fract(seedR*7.31+.07),s2=fract(sg*37.),k2=floor(s2*16.),out1=max(lp.x,lp.z),u1=vW.x+vW.z,fine=1.-smoothstep(.08,.5,fwidth(u1));vec3 paint=k2<3.?vec3(.22,.032,.028):k2<6.?vec3(.028,.075,.15):k2<9.?vec3(.03,.10,.06):k2<13.?vec3(.045,.045,.05):vec3(.36,.25,.10);
+        if(id==3&&out1>2.12&&sg>.35){col=sg>.66?mix(paint,vec3(.60,.56,.48),step(.5,fract(u1*1.25))*fine):paint*1.2;rough=.95;metal=0.;}
+        else if(id==0&&sg>.42&&lp.y>1.02&&lp.y<1.88&&abs(ln.y)<.5){vec2 q=vec2(abs(ln.x)>.5?-lp.z:lp.x,lp.y-1.02)/vec2(3.7,.86)+vec2(.5,0.);if(q.x>.0&&q.x<1.&&(abs(ln.x)>.5?lp.x:lp.z)>1.5){vec4 t=texture2D(tSign,vec2(q.x,(q.y+k2)/16.));col=mix(paint*(.8+.3*n3(vW*1.3)),k2>12.?vec3(.03):vec3(.74,.68,.54),t.r);rough=.45;metal=0.;}}}
+    #endif
     #if NIGHT
       if(mask==0&&inst.z<.3){vec3 tube=neon(float(st+pt*3));float by=floorNo*.37+inst.w;
         if((trim&1)!=0)glow+=tube*smoothstep(1.72,1.9,min(lp.x,lp.z))*1.9;
@@ -68,7 +87,11 @@ void surf(inout vec3 col,inout float rough,inout float metal,inout vec3 glow,ino
   }
   if(inst.z<-.5){float k=n3(vW*1.7);col=vec3(.42,.70,.90)*(.55+.6*k);rough=.1;metal=0.;glow=vec3(.03,.09,.15);mirror=.35;bump=vec3((k-.5)*.6,(n3(vW*1.7+9.)-.5)*.6,1.);}
 }`;
-const kindOf=k=>k%3;
+// shop names, painted once: sixteen boards under each other
+const SHOPS=TOWN.shops||['BAKERY','PIZZA','TOY SHOP','HARDWARE','BOOKS','LAUNDRY','FLOWERS','MARKET','GROCERY','COFFEE','SHOES','MUSIC','ARCADE','DONUTS','TACOS','PET SHOP'];
+function signs(){const c=document.createElement('canvas');c.width=512;c.height=1024;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,512,1024);x.textAlign='center';x.textBaseline='middle';
+  SHOPS.forEach((t,i)=>{const y=1024-(i+.5)*64;x.strokeStyle='#777';x.lineWidth=2;x.strokeRect(9,y-25,494,50);x.fillStyle='#fff';x.font=(i%3===0?'700 40px Georgia,serif':i%3===1?'800 40px "Arial Narrow",Arial,sans-serif':'italic 700 40px Georgia,serif');x.fillText(t,256,y+2,440)});
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.NoColorSpace;t.anisotropy=4;return t}
 export class Batch{ // many copies of one shape in one draw
   constructor(geo,mat,cap,parent){const g=new THREE.InstancedBufferGeometry();g.index=geo.index;for(const n in geo.attributes)g.setAttribute(n,geo.attributes[n]);this.g=g;this.cap=0;this.n=0;this.grow(cap);g.instanceCount=0;
     const m=this.mesh=new THREE.Mesh(g,mat);m.frustumCulled=false;m.matrixAutoUpdate=false;m.receiveShadow=true;m.visible=false;if(parent)parent.add(m)}
@@ -96,7 +119,7 @@ const NAMES=TOWN.names||{core:['Downtown','Bank Street','Tower Hill','Glass Mile
   old:['Old Town','Brick Lane','Baker Street','Lantern Alley','Cobble Hill','Printers Row','Chimney Corner','Mill End','Tailor Square','Bell Yard','Cooper Lane','Copper Kettle','Fiddlers Green','Candle Court','Saddlers Row','Weavers Field'],
   dock:['Dockyards','Freight Yard','Warehouse Row','Iron Wharf','Crane Side','Container Port','Foundry','Timber Yard','Pier Nine','Cold Store','Rail Depot','Salt Works','Rope Walk','Boiler Works','Shipwright','Scrap Alley'],
   garden:['Garden Heights','Maple Grove','Sunny Side','Willow Bend','Rose Hill','Oak Park','Cherry Blossom','Meadow Lane','Apple Orchard','Birch Wood','Duck Pond','Honey Hill','Picnic Green','Clover Field','Robin Nest','Tulip Terrace']};
-export const MARKS={pyramid:'the Great Pyramid',twins:'the Twin Towers',arch:'the Giant Arch',stadium:'the Stadium',spire:'the Needle',hotel:'the Grand Hotel',castle:'the Giant Sand Castle',light:'the Lighthouse',keep:'Frost Castle',ice:'the Ice Palace',clock:'the Clock Tower',robot:'the Giant Robot',gate:'the Neon Gate'};
+export const MARKS={pyramid:'the Great Pyramid',twins:'the Twin Towers',arch:'the Giant Arch',stadium:'the Stadium',spire:'the Needle',hotel:'the Grand Hotel',castle:'the Giant Sand Castle',light:'the Lighthouse',keep:'Frost Castle',ice:'the Ice Palace',clock:'the Clock Tower',robot:'the Giant Robot',gate:'the Neon Gate',palace:'the Golden Palace',sphinx:'the Great Sphinx',temple:'the Lost Temple',idol:'the Stone Giant',rocket:'the Moon Rocket',dish:'the Giant Dish',biodome:'the Bubble Garden'};
 
 // a whole building seen from far away: one block with painted windows
 const BLOCKV=/*glsl*/`{lp=vec3((P.x+.5)*iA.z,P.y*(iB.x-iM),(P.z+.5)*iA.w);ln=N;size=vec3(iA.z,iB.x-iM,iA.w);inst=iB;P=vec3(iA.x+(P.x)*iA.z,iM+P.y*(iB.x-iM),iA.y+P.z*iA.w);}`;
@@ -110,12 +133,14 @@ void surf(inout vec3 col,inout float rough,inout float metal,inout vec3 glow,ino
     #elif SEA
       col=mix(col,vec3(.62,.55,.45),.65);
     #endif
+    ${LOOK.roof||''}
     return;}
   vec2 p=vec2(abs(ln.x)>.5?lp.z:lp.x,lp.y)/4.,f=fract(p),w=fwidth(p);bool sheet=uType[st]==2.;vec2 a=sheet?vec2(.05,.14):vec2(.22,.27),b=sheet?vec2(.95,.98):vec2(.78,.84);
   vec2 e=max(w,.02);vec2 in2=smoothstep(a-e,a+e,f)*(1.-smoothstep(b-e,b+e,f));vec2 avg=b-a;in2=mix(in2,avg,smoothstep(.25,.7,w));float win=in2.x*in2.y*step(1.,lp.y*.25+.35);
-  float grime=mix(.72,1.06,n3(vW*vec3(.11,.035,.11)+60.));col=texture(tWall,vec3(p,uKind[st].x)).rgb*uTint[st]*uPaint[pt]*grime;rough=uKind[st].z;
+  float grime=mix(.72,1.06,n3(vW*vec3(.11,.035,.11)+60.));col=texture(tWall,vec3(p,uKind[st].x)).rgb*uTint[st]*uPaint[pt]*grime;rough=uKind[st].z;aged(col,rough,float(st));
   float seed=h13(vec3(floor(p),inst.y*90.+ln.x*3.+ln.z*7.));vec3 g=uGlass[st];col=mix(col,g*1.6+.012,win);metal=win*.6;rough=mix(rough,.16,win);occ=mix(1.,.8,win);
   glow=mix(vec3(1.,.72,.42),vec3(.85,.93,1.),step(.6,fract(seed*13.)))*step(1.-uKind[st].y,seed)*win*.3*(1.-smoothstep(.3,1.2,max(w.x,w.y))*.55);
+  ${LOOK.wall?`{float along=vW.x+vW.z,st1=float(st);${LOOK.wall}}`:''}
   #if NIGHT
     glow*=1.9;if(fract(seed*31.)>.72)glow*=neon(floor(seed*577.))*1.5+.06;float wide=max(w.x,w.y)*4.,along=abs(ln.x)>.5?min(lp.z,size.z-lp.z):min(lp.x,size.x-lp.x);
     glow+=neon(float(st+pt*3))*1.7*max(1.-smoothstep(.25,.35+wide,along),1.-smoothstep(.55,.65+wide,size.y-lp.y))*mix(1.,.55,smoothstep(1.,6.,wide));
@@ -126,9 +151,9 @@ const FORT=h=>{const w=Math.round(h*.4),t=Math.round(h*.7);return[[0,0,9,9,1],[0
 export class City{
   constructor(scene){
     this.scene=scene;this.root=new THREE.Group();scene.add(this.root);this.builds=[];this.blocks=[];this.hoods=[];this.sections=[];this.wait=new Set();this.total=0;this.gone=0;this.dirty=true;this.castDirty=true;this.mapsDue=0;this.rect=null;this.sky=null;this.fx=null;this.onFall=null;this.onKill=null;this.street=null;
-    const un={tWall:{value:TEX.walls},tWallN:{value:TEX.wallsN},uTint:{value:STYLES.map(s=>new THREE.Vector3(...lin(s[1])))},uGlass:{value:STYLES.map(s=>new THREE.Vector3(...lin(s[3])))},uKind:{value:STYLES.map(s=>new THREE.Vector4(s[0],s[4],ROUGH[s[0]],0))},uType:{value:STYLES.map(s=>s[2])},uPaint:{value:PAINTS.map(p=>new THREE.Vector3(...lin(p)))}};
-    const make=b=>surface({name:'building'+b,vert:VERT.replace('flat varying','attribute float iM;flat varying float iMask;flat varying'),varying:'',body:BODY.replace('inst=iB;','inst=iB;iMask=iM;'),frag:'varying vec3 vId,lp,ln,lcam;varying vec2 vU;flat varying vec4 inst;flat varying float iMask;\n'+FRAG,uniforms:un,cut:CUT,defines:{BROKEN:b}});
-    this.whole=make(0);this.open=make(1);this.block=surface({name:'block',depth:false,vert:'attribute vec4 iA,iB;attribute float iM;varying vec3 lp;flat varying vec3 ln,size;flat varying vec4 inst;',body:BLOCKV,frag:'varying vec3 lp;flat varying vec3 ln,size;flat varying vec4 inst;\n'+BLOCKF,uniforms:un});
+    const un={tSign:{value:signs()},tWall:{value:TEX.walls},tWallN:{value:TEX.wallsN},uTint:{value:STYLES.map(s=>new THREE.Vector3(...lin(s[1])))},uGlass:{value:STYLES.map(s=>new THREE.Vector3(...lin(s[3])))},uKind:{value:STYLES.map(s=>new THREE.Vector4(s[0],s[4],ROUGH[s[0]],0))},uType:{value:STYLES.map(s=>s[2])},uPaint:{value:PAINTS.map(p=>new THREE.Vector3(...lin(p)))}};
+    const make=b=>surface({name:'building'+b,vert:VERT.replace('flat varying','attribute float iM;flat varying float iMask;flat varying'),varying:'',body:BODY.replace('inst=iB;','inst=iB;iMask=iM;'),frag:'varying vec3 vId,lp,ln,lcam;varying vec2 vU;flat varying vec4 inst;flat varying float iMask;\n'+AGED+FRAG,uniforms:un,cut:CUT,defines:{BROKEN:b}});
+    this.whole=make(0);this.open=make(1);this.block=surface({name:'block',depth:false,vert:'attribute vec4 iA,iB;attribute float iM;varying vec3 lp;flat varying vec3 ln,size;flat varying vec4 inst;',body:BLOCKV,frag:'varying vec3 lp;flat varying vec3 ln,size;flat varying vec4 inst;\n'+AGED+BLOCKF,uniforms:un});
     const bg=new THREE.BoxGeometry(1,1,1).translate(0,.5,0),ix=[...bg.index.array];ix.splice(18,6);bg.setIndex(ix);this.cube=bg; // no underside
     this.sets=new Map();this.shSets=new Map();this.frus=new THREE.Frustum();this.last=V(1e9,0,0);this.lastC=V(1e9,0,0);this.pv=new THREE.Matrix4();this.seen=0;this.vis=[];this.camera=null;
   }
@@ -147,14 +172,14 @@ export class City{
       const inner=bx%HOOD===1+(hood.id%2)&&bz%HOOD===1+((hood.id>>1)%2),clear=bx===n/2&&Math.abs(bz-n/2-4)<4;
       if(TOWN.sea){const e=coast(k.z);if(k.x+28>e-42){k.shore=k.x-30>e?2:1;k.park=true;k.box=new THREE.Box3(V(k.x-26,0,k.z-26),V(k.x+26,26,k.z+26));continue}}
       if(r()<(hood.type==='garden'?.12:hood.type==='dock'?.02:.07)&&!inner){k.park=true}
-      else if(inner&&r()<.62&&!clear){const t=TOWN.marks?r.pick(TOWN.marks[hood.type]||TOWN.marks.other):hood.type==='core'?r.pick(['spire','twins','pyramid','arch']):hood.type==='mid'?r.pick(['arch','twins','stadium','spire']):r.pick(['stadium','pyramid','stadium','arch']);k.mark=t;const h={pyramid:16+r.int(8),twins:24+r.int(12),arch:15+r.int(7),stadium:5,spire:28+r.int(9)}[t]??{hotel:15,castle:13,light:14,keep:12,ice:15,clock:16,robot:24,gate:20}[t]+r.int(5);this.plan({x0:STREET+bx*PITCH,z0:STREET+bz*PITCH,w:9,d:9,h,mark:t,style:{pyramid:9,twins:6,arch:3,stadium:0,spire:8,hotel:6,castle:12,light:0,keep:12,ice:11,clock:4,robot:12,gate:0}[t]},k)}
+      else if(inner&&r()<.62&&!clear){const t=TOWN.marks?r.pick(TOWN.marks[hood.type]||TOWN.marks.other):hood.type==='core'?r.pick(['spire','twins','pyramid','arch']):hood.type==='mid'?r.pick(['arch','twins','stadium','spire']):r.pick(['stadium','pyramid','stadium','arch']);k.mark=t;const h={pyramid:16+r.int(8),twins:24+r.int(12),arch:15+r.int(7),stadium:5,spire:28+r.int(9)}[t]??{hotel:15,castle:13,light:14,keep:12,ice:15,clock:16,robot:24,gate:20,palace:12,sphinx:9,temple:11,idol:4,rocket:22,dish:9,biodome:1}[t]+r.int(5);this.plan({x0:STREET+bx*PITCH,z0:STREET+bz*PITCH,w:9,d:9,h,mark:t,style:{pyramid:9,twins:6,arch:3,stadium:0,spire:8,hotel:6,castle:12,light:0,keep:12,ice:11,clock:4,robot:12,gate:0,palace:3,sphinx:12,temple:12,idol:12,rocket:0,dish:3,biodome:0}[t]},k)}
       else for(const l of LOTS[r.pick(K.lots)]){const b={x0:STREET+bx*PITCH+l[0],z0:STREET+bz*PITCH+l[1],w:l[2],d:l[3]};if(hood.type==='garden'&&l[0]===3&&r()<.75)continue;b.h=clamp(Math.floor(K.h(r)),2,38);if(b.w<5&&b.d<5)b.h=Math.min(b.h,26);b.style=K.style?r.pick(K.style):r.int(13);if(b.h>(TOWN.tall?14:19))b.style=r.pick(TOWN.tall||[0,2,6,8,4,9,10,12,5]);this.plan(b,k)}
       const x=k.x,z=k.z;k.box=new THREE.Box3(V(x-26,0,z-26),V(x+26,Math.max(k.top*S+6,16),z+26))}
     this.maps(true);
   }
   markShape(b){const h=b.h;b.boxes={pyramid:[[0,0,9,9,Math.round(h*.22)],[1,1,7,7,Math.round(h*.45)],[2,2,5,5,Math.round(h*.7)],[3,3,3,3,h]],twins:[[0,0,9,9,3],[0,0,4,4,h],[5,5,4,4,h-2],[3,3,3,3,Math.round(h*.62),Math.round(h*.62)-3]],arch:[[0,0,3,9,h],[6,0,3,9,h],[0,0,9,9,h,h-4]],stadium:[[0,0,9,2,5],[0,7,9,2,5],[0,2,2,5,4],[7,2,2,5,4]],spire:[[1,1,7,7,Math.round(h*.3)],[2,2,5,5,Math.round(h*.6)],[3,3,3,3,Math.round(h*.84)],[4,4,1,1,h]],
     hotel:[[0,0,9,9,3],[0,3,9,3,h],[3,0,3,9,h-3]],castle:FORT(h),keep:FORT(h),light:[[1,1,7,7,1],[2,2,5,5,3],[3,3,3,3,h]],ice:[[0,0,9,9,2],[1,1,7,7,Math.round(h*.4)],[1,1,2,2,Math.round(h*.75)],[6,1,2,2,Math.round(h*.6)],[1,6,2,2,Math.round(h*.55)],[6,6,2,2,Math.round(h*.8)],[3,3,3,3,h]],
-    clock:[[0,0,9,9,2],[1,1,7,7,4],[3,3,3,3,h],[2,2,5,5,h-1,h-5]],gate:[[0,0,2,9,h],[7,0,2,9,h],[0,1,9,7,h-2,h-5],[0,3,9,3,h-7,h-8]],
+    clock:[[0,0,9,9,2],[1,1,7,7,4],[3,3,3,3,h],[2,2,5,5,h-1,h-5]],gate:[[0,0,2,9,h],[7,0,2,9,h],[0,1,9,7,h-2,h-5],[0,3,9,3,h-7,h-8]],palace:[[0,0,9,9,3],[0,0,2,2,h],[7,0,2,2,h],[0,7,2,2,h],[7,7,2,2,h],[2,2,5,5,Math.round(h*.5)]],sphinx:[[2,1,5,8,Math.round(h*.45)],[2,0,2,3,2],[5,0,2,3,2],[3,1,3,3,h]],temple:[[0,0,9,9,Math.round(h*.25)],[1,1,7,7,Math.round(h*.5)],[2,2,5,5,Math.round(h*.75)],[3,3,3,3,h]],idol:[[0,0,9,9,1],[1,1,7,7,h]],rocket:[[0,0,9,9,1],[3,3,3,3,h],[1,4,2,1,Math.round(h*.3)],[6,4,2,1,Math.round(h*.3)],[4,1,1,2,Math.round(h*.3)],[4,6,1,2,Math.round(h*.3)]],dish:[[1,1,7,7,2],[2,2,5,5,Math.round(h*.6)],[3,3,3,3,h]],biodome:[[0,0,9,9,h]],
     robot:(u=>[[1,3,3,4,u(.4)],[5,3,3,4,u(.4)],[1,3,7,4,u(.8),u(.38)],[0,4,1,2,u(.76),u(.3)],[8,4,1,2,u(.76),u(.3)],[0,1,1,5,u(.45),u(.35)],[8,1,1,5,u(.45),u(.35)],[3,3,3,3,h,u(.8)]])(v=>Math.round(h*v))}[b.mark]}
   plan(b,k){
     const r=this.r,{w,d,h}=b;if(b.mark)this.markShape(b);else this.shape(b);b.paint=b.mark?0:r.int(6);b.id=this.builds.length;b.block=k;b.hood=k.hood;b.seed=r()*1e9|0;b.rnd0=r();this.builds.push(b);k.builds.push(b);k.top=Math.max(k.top,h);b.area=w*d;b.alive=null;b.due=-1;b.broken=false;b.falling=false;b.rects=null;b.hang=null;b.hollow=b.boxes.some(q=>q[5]);
@@ -238,7 +263,7 @@ export class City{
     this.sections.push({b,node,parts,v:.5,top:low,axis,ang:0,w:.015,boom:0,sx:b.w*S,sz:b.d*S,t:0,high:(b.h-low)*S});this.fx.groan(mid,cells.length);if(this.onFall)this.onFall(mid.clone().setY(mid.y+(b.h-low)*S*.5),cells.length,(b.h-low)*S,b);
   }
   fall(s,dt){
-    const {b,node}=s;s.t+=dt;s.v=Math.min(s.v+13*dt,34);s.w=Math.min(s.w+.05*dt*(1+s.ang*6),.5);s.ang=Math.min(s.ang+s.w*dt,.62);node.position.y-=s.v*dt;node.quaternion.setFromAxisAngle(s.axis,s.ang);
+    const {b,node}=s;s.t+=dt;s.v=Math.min(s.v+13*(TOWN.pull?.55:1)*dt,34);s.w=Math.min(s.w+.05*dt*(1+s.ang*6),.5);s.ang=Math.min(s.ang+s.w*dt,.62);node.position.y-=s.v*dt;node.quaternion.setFromAxisAngle(s.axis,s.ang);
     while(s.top>0&&b.level[s.top-1]===0)s.top--;const floorY=s.top*S,o=node.position,m=new THREE.Matrix4().makeRotationFromQuaternion(node.quaternion).elements;let hits=0,alive=0;s.boom-=dt;
     for(const part of s.parts){const {at,live,batch}=part;let changed=false;
       for(let n=0;n<live.length;n++){if(!live[n])continue;alive++;const x=at[n*3],y=at[n*3+1],z=at[n*3+2],px=m[0]*x+m[4]*y+m[8]*z+o.x,py=m[1]*x+m[5]*y+m[9]*z+o.y,pz=m[2]*x+m[6]*y+m[10]*z+o.z;
