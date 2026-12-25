@@ -2,10 +2,11 @@
 // in the page's private store, so the phone and the computer share it. Each device counts its own earnings,
 // and coins are always worked out from those, so playing on two devices can never lose or double anything.
 const KEY='rubble-save-v1',read=k=>{try{return localStorage.getItem(k)}catch(e){return null}},write=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-let DEV=read('rubble-device');if(!DEV){DEV='d'+Math.random().toString(36).slice(2,9);write('rubble-device',DEV)}
+const newId=()=>'d'+Math.random().toString(36).slice(2,9);
+let DEV=read('rubble-device'),slot=KEY,odd=false,spare=[];
 const blank=i=>({name:'Player '+(i+1),nt:0,own:{},done:{},seen:{},paint:'red',coat:{},pt:0,dev:{}});
 const tidy=s=>{const o={v:1,cur:Math.min(2,Math.max(0,s?.cur|0)),p:[]};for(let i=0;i<3;i++)o.p.push({...blank(i),...(s?.p?.[i]||{})});return o};
-let state=tidy(null);try{state=tidy(JSON.parse(read(KEY)))}catch(e){}
+let state=tidy(null);
 export const me=()=>state.p[state.cur];
 const mine=()=>me().dev[DEV]??={n:0,e:0,s:{},b:{}};
 export const ACH=[
@@ -70,10 +71,19 @@ export const coat=(kind,p=me())=>kind==='brick'?p.paint:p.coat?.[kind]||'red';
 export const paint=(id,kind='brick')=>{if(kind==='brick')me().paint=id;else me().coat={...me().coat,[kind]:id};me().pt=Date.now();store()},rename=n=>{me().name=n.slice(0,16)||me().name;me().nt=Date.now();store()};
 export const players=()=>state.p,current=()=>state.cur,switchTo=i=>{store();state.cur=i;dirty=true;store()};
 export function fresh(){const won=[];for(const a of ACH)if(!me().done[a.id]&&value(a)>=a.goal){me().done[a.id]=Date.now();won.push(a);dirty=true}return won}
-export function store(){if(!dirty&&read(KEY))write(KEY,JSON.stringify(state));else{mine().n++;write(KEY,JSON.stringify(state));dirty=false}changed=true}
+export function store(){if(dirty||!read(slot)){mine().n++;dirty=false}const s=JSON.stringify(state);write(slot,s);if(!odd&&spare.length&&read(KEY)===s){for(const k of spare)try{localStorage.removeItem(k)}catch(e){}spare=[]}changed=true}
 const merge=(a,b)=>{b=tidy(b);a.p.forEach((p,i)=>{const q=b.p[i];for(const k in q.own)p.own[k]=k in p.own?Math.min(p.own[k],q.own[k]):q.own[k];for(const k in q.done)p.done[k]=Math.min(p.done[k]||9e15,q.done[k]);for(const k in q.seen)p.seen[k]=1;if(q.nt>p.nt){p.nt=q.nt;p.name=q.name}if(q.pt>p.pt){p.pt=q.pt;p.paint=q.paint;p.coat={...q.coat}}for(const d in q.dev)if(!p.dev[d]||q.dev[d].n>p.dev[d].n)p.dev[d]=q.dev[d]})};
+// Safari once handed back an empty save although the real one was still on the disk, and the game wrote a blank one over it.
+// So: a device that has played before but finds no save never touches the main slot. It counts as a new device and saves next to it,
+// and the next time the main save can be read the two are added together.
+{const open=k=>{try{const s=JSON.parse(read(k));return s?.p?s:null}catch(e){return null}},main=open(KEY);
+  try{spare=Object.keys(localStorage).filter(k=>k.startsWith(KEY+'-'))}catch(e){}
+  if(main)state=tidy(main);for(const k of spare){const s=open(k);if(s){merge(state,s);if(!main)state.cur=tidy(s).cur}}
+  if(main&&spare.length)dirty=true;
+  if(!DEV){DEV=newId();write('rubble-device',DEV);if(!main)write(KEY,JSON.stringify(state))}
+  else if(!main){odd=true;DEV=newId();slot=KEY+'-'+DEV}}
 // ---------- the private store ----------
 let ref=null,busy=false,changed=false;export let where='this device';let told=()=>{};export const onLoad=f=>{told=f};
 export async function sync(){ // read first, always; add what the other device did; then save the two together
-  if(!ref||busy)return;busy=true;try{const s=await ref.get();if(!s.exists&&s.metadata?.fromCache)return;const was=JSON.stringify(state.p);if(s.exists)merge(state,JSON.parse(s.data().save));if(JSON.stringify(state.p)!==was){write(KEY,JSON.stringify(state));told()}if(s.metadata?.fromCache)return;const now=JSON.stringify({v:1,p:state.p});if(!s.exists||s.data().save!==now)await ref.set({save:now});changed=false;where='your account'}catch(e){console.warn('save',e?.message)}finally{busy=false}}
+  if(!ref||busy)return;busy=true;try{const s=await ref.get();if(!s.exists&&s.metadata?.fromCache)return;const was=JSON.stringify(state.p);if(s.exists)merge(state,JSON.parse(s.data().save));if(JSON.stringify(state.p)!==was){write(slot,JSON.stringify(state));told()}if(s.metadata?.fromCache)return;const now=JSON.stringify({v:1,p:state.p});if(!s.exists||s.data().save!==now)await ref.set({save:now});changed=false;where='your account'}catch(e){console.warn('save',e?.message)}finally{busy=false}}
 (async()=>{try{const [db,user]=await Promise.all([window.claude?.use?.('db'),window.claude?.use?.('user')]);if(!db||!user)return;const id=await user.id();if(!id)return;ref=db.doc('data/users/'+id+'/rubble');await sync();setInterval(()=>{if(changed)sync()},25000)}catch(e){}})();
