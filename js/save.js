@@ -45,7 +45,7 @@ export const ACH=[
   {id:'shade',name:'No more shade',about:'Flatten 60 sunshades at the Beach',pay:250,goal:60,of:'p_umbrella'},
   {id:'melt',name:'Meltdown',about:'Flatten 25 snowmen in Snow Town',pay:250,goal:25,of:'p_man'},
   {id:'ads',name:'Skip the ads',about:'Smash 50 billboards in Neon Night',pay:300,goal:50,of:'p_sign'},
-  {id:'loaded',name:'Fully loaded',about:'Own every weapon in the shop',pay:3000,goal:21,own:'w'},
+  {id:'loaded',name:'Fully loaded',about:'Own every weapon in the shop',pay:3000,goal:33,own:'w'},
   {id:'recruit',name:'New recruit',about:'Buy a new mech',pay:250,goal:1,own:'k'},
   {id:'hangar',name:'Full house',about:'Own all three mechs from the shop',pay:2000,goal:3,own:'k'},
   {id:'rush',name:'Rush hour',about:'Stop 25 cars, buses and trucks while they are moving',pay:200,goal:25,of:'traffic'},

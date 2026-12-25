@@ -1,15 +1,15 @@
 // Weapons that belong to Zip, Titan, Hawk and their vehicles (10-21, 26-31, ported from the Mac game),
 // and the brand new ones sold in the shop (40-50). Each long-running one is a function in `live`: it runs every frame until it returns true.
 import {THREE,V,r3,rr,rnd,clamp,lerp,smooth,TAU,Q,U,G,surface} from './core.js';
-import {NAMES3,WAIT3,extend3} from './arms2.js';
-export const NAMES={...NAMES3,10:'Twin Blasters',11:'Saw Disc',12:'Sticky Mines',13:'Shock Dash',14:'Mega Cannon',15:'Wrecking Punch',16:'Mortar Storm',17:'Mega Stomp',18:'Carpet Bombs',19:'Sonic Boom',20:'Freeze Ray',21:'Tornado',26:'Shock Bubble',27:'Laser Slicer',28:'Rail Cannon',29:'Thunder Shell',30:'Homing Missiles',31:'Sky Lance',
+import {NAMES3,WAIT3,extend3} from './arms2.js';import {NAMES4,WAIT4,extend4} from './arms3.js';
+export const NAMES={...NAMES3,...NAMES4,10:'Twin Blasters',11:'Saw Disc',12:'Sticky Mines',13:'Shock Dash',14:'Mega Cannon',15:'Wrecking Punch',16:'Mortar Storm',17:'Mega Stomp',18:'Carpet Bombs',19:'Sonic Boom',20:'Freeze Ray',21:'Tornado',26:'Shock Bubble',27:'Laser Slicer',28:'Rail Cannon',29:'Thunder Shell',30:'Homing Missiles',31:'Sky Lance',
   40:'Giant Bowling Ball',41:'Rubber Duck Drop',42:'Boomerang',43:'Disco Ball',44:'Robot Bees',45:'Volcano',46:'Mole Drill',47:'Sky Hammer',48:'Zero Gravity',49:'Fire Dragon',50:'Piano Rain'};
-export const WAIT={...WAIT3,10:.11,11:.5,12:.4,13:2,14:1.7,15:.8,16:3.8,17:6,18:.17,19:1.7,20:0,21:7,26:5,27:1.3,28:2.8,29:4.5,30:2.4,31:9,40:4,41:6,42:2.2,43:7,44:7,45:9,46:4,47:7,48:8,49:8,50:5};
+export const WAIT={...WAIT3,...WAIT4,10:.11,11:.5,12:.4,13:2,14:1.7,15:.8,16:3.8,17:6,18:.17,19:1.7,20:0,21:7,26:5,27:1.3,28:2.8,29:4.5,30:2.4,31:9,40:4,41:6,42:2.2,43:7,44:7,45:9,46:4,47:7,48:8,49:8,50:5};
 const UP=V(0,1,0),FZ=V(0,0,1),q0=new THREE.Quaternion(),m0=new THREE.Matrix4();
 const hot=(r,g,b,o={})=>new THREE.MeshBasicMaterial({color:new THREE.Color(r,g,b),toneMapped:false,...o});
 const toy=(c,rough=.4,metal=0,glow=[0,0,0])=>surface({name:'toy',uniforms:{uCol:{value:new THREE.Color(...c)},uGlow:{value:new THREE.Color(...glow)},uR:{value:rough},uM:{value:metal}},frag:'uniform vec3 uCol,uGlow;uniform float uR,uM;void surf(inout vec3 col,inout float rough,inout float metal,inout vec3 glow,inout float occ,inout vec3 bump,inout float mirror,inout vec2 suv){col=uCol;rough=uR;metal=uM;glow=uGlow;}'});
 const CONF=[[1.6,.2,.3],[.2,.6,1.8],[1.7,1.2,.1],[.2,1.5,.4],[1.4,.3,1.6]];
-export function extend(W){extend3(W);const P=W.prototype;
+export function extend(W){extend3(W);extend4(W);const P=W.prototype;
 P.setup2=function(){
   this.live=[];this.charge=0;this.toys={duck:toy([.95,.62,.02],.28),beak:toy([.9,.2,.01],.4),black:toy([.012,.012,.016],.08,.1),white:toy([.85,.85,.82],.3),ball:toy([.05,.09,.42],.06,.1),steel:toy([.55,.56,.58],.25,1),wood:toy([.24,.11,.04],.6),rock:toy([.055,.045,.042],.95),lava:toy([.1,.02,.01],.8,0,[14,3,.35]),mirror:toy([.9,.9,.95],.05,1,[.25,.25,.3]),bee:toy([.95,.6,.02],.35,.2,[.5,.28,.01]),dragon:toy([.5,.05,.01],.4,.2,[2.6,.5,.05]),red:toy([.6,.03,.02],.35,.2)};
   const g=this.g2={ball:new THREE.SphereGeometry(1,28,18),box:new THREE.BoxGeometry(1,1,1),cone:new THREE.ConeGeometry(1,1,22,3,false),tube:new THREE.CylinderGeometry(1,1,1,24),ring:new THREE.TorusGeometry(1,.045,8,40).rotateX(Math.PI/2),disco:new THREE.IcosahedronGeometry(1,3).toNonIndexed(),open:new THREE.CylinderGeometry(1,1,1,12,1,true)};g.disco.computeVertexNormals();
@@ -53,7 +53,7 @@ P.fire2=function(slot,m,d,target){
   const {city,fx,sfx,mech,scene}=this,g=this.g2,gl=this.glows,toys=this.toys,k=mech.k;
   const flat=V(d.x,0,d.z).normalize(),shake=n=>fx.quake(target,n);
   // things that land on a spot should land where you can see them, not a kilometer down the road
-  if([31,41,43,44,45,46,47,48,50,59,68,70,78].includes(slot)){const o=V(target.x-mech.pos.x,0,target.z-mech.pos.z),l=o.length();if(l>110)target=mech.pos.clone().addScaledVector(o,90/l).setY(clamp(target.y,0,45))}
+  if([31,41,43,44,45,46,47,48,50,59,68,70,78,79,86,88].includes(slot)){const o=V(target.x-mech.pos.x,0,target.z-mech.pos.z),l=o.length();if(l>110)target=mech.pos.clone().addScaledVector(o,90/l).setY(clamp(target.y,0,45))}
   switch(slot){
     case 10:{mech.tip++;m=mech.muzzle();d=target.clone().sub(m).normalize();mech.recoil=.12;fx.flash(m,7,18,[.3,1,.85],.07);sfx.play('zap',m,1,1,.05);const n=this.node(this.boltG,gl.bolt,1,false);point(n,d);
       this.lob(n,m,d.clone().multiplyScalar(230),{life:1.6,bang:(p,e,late)=>{if(late)return;this.debris(city.damage(p.clone().addScaledVector(e,1.3),2.6,1.15),p,e.clone().multiplyScalar(-6),true);fx.street.blast(p,3);fx.flash(p,12,20,[.3,1,.85],.12);sfx.play('glass',p,-2,1.2,.09);fx.emit(fx.dust,p,r3(3).addScaledVector(e,-5),1.3,[.66,.6,.52],1.2,1.8,.4,1.6);for(let i=0;i<5;i++)fx.emit(fx.spark,p,r3(15).addScaledVector(e,-12),1,[.3,1.4,1.2],.45,0,-14,.5)}});break}
