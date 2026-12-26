@@ -12,7 +12,11 @@
   <div id="score"><b><i class="coin"></i><span id="cash">0</span></b><span id="place"></span><em id="gain"></em></div>
   <div id="toasts" role="status"></div><div id="hint" role="status"></div>
   <button id="pause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg></button>
+  <div id="task" hidden><b></b><span></span><em></em><div><button type="button" data-job="hint">Hint<kbd>H</kbd></button><button type="button" data-job="again">Start again<kbd>R</kbd></button><button type="button" data-job="skip" hidden>Skip<kbd>N</kbd></button><button type="button" data-job="leave">Leave<kbd>X</kbd></button></div></div>
+  <div id="powers" hidden><button id="giant" type="button"><span>Giant</span><kbd>G</kbd></button><button id="hook" type="button"><span>Hook</span><kbd>R</kbd></button></div>
   <div id="cross"></div>
+  <div id="talk" role="status" hidden></div>
+  <div id="card" hidden></div>
   <div id="arms"><span id="gun"></span><div id="bar"></div></div>
   <div id="stick"><div id="knob"></div></div>
   <div id="pads">
@@ -24,7 +28,7 @@
 <main id="start"><div>
   <h1>Rubble Mech</h1>
   <p class="lead" id="lead">Seven big cities. Seven giant mechs. Nothing can hurt you, so knock it all down.</p>
-  <div class="two"><button id="go" type="button" disabled>Loading</button><button id="store" type="button" hidden>Shop <i class="coin"></i><span id="have">0</span></button></div><div id="track"><div id="load"></div></div>
+  <div class="two"><button id="go" type="button" disabled>Loading</button><button id="store" type="button" hidden>Shop <i class="coin"></i><span id="have">0</span></button><button id="hack" type="button" hidden>Puzzles and games</button></div><div id="track"><div id="load"></div></div>
   <p id="note" role="status"></p>
   <div class="row" id="towns" role="group" aria-label="Pick a city" hidden></div>
   <div class="row" id="mechs" role="group" aria-label="Pick a mech" hidden></div><p id="about"></p>
@@ -35,6 +39,6 @@
   <p class="how pads">Left thumb walks, right thumb aims. Hold Fire and slide to aim while shooting.</p>
 </div></main>
 <section id="shop" hidden aria-label="Shop"><header><b id="purse"></b><button id="shut" type="button">Done</button></header>
-  <nav role="tablist"><button type="button" role="tab" data-tab="mechs">Mechs</button><button type="button" role="tab" data-tab="weapons">Weapons</button><button type="button" role="tab" data-tab="paint">Paint</button><button type="button" role="tab" data-tab="awards">Achievements</button><button type="button" role="tab" data-tab="map">Map</button></nav><div id="shelf"></div></section>
+  <nav role="tablist"><button type="button" role="tab" data-tab="play">Puzzles</button><button type="button" role="tab" data-tab="mechs">Mechs</button><button type="button" role="tab" data-tab="weapons">Weapons</button><button type="button" role="tab" data-tab="paint">Paint</button><button type="button" role="tab" data-tab="awards">Achievements</button><button type="button" role="tab" data-tab="map">Map</button></nav><div id="shelf"></div></section>
 <script type="module" src="./js/main.js"></script>
 </body></html>

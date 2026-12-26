@@ -276,8 +276,8 @@ export class City{
         if(y>0)for(let i=0;i<b.area;i++)this.refresh(b,(y-1)*b.area+i);else if(b.level[0]>0){for(let i=0;i<b.area;i++)this.refresh(b,i);s.top=0}if(y<=1)s.top=0}}
     if(!alive||s.t>14){this.fx.heap(V(o.x,0,o.z),s.sx,s.sz,s.high);return false}return true;
   }
-  floorAt(x,z,y){const a=this.gx(x),c=this.gz(z);if(a<0||c<0||a>=this.nx||c>=this.nz)return 0;const k=c*this.nx+a,id=this.colB[k],t=this.H[k];if(id<0||!t)return 0;const b=this.builds[id],top=Math.min(t-1,Math.trunc((y+1.5)/S)-1);if(!b.alive&&b.hollow)this.wake(b);if(!b.alive)return top>=0?(top+1)*S:0;const i=(c-b.z0)*b.w+a-b.x0;for(let l=top;l>=0;l--)if(b.alive[l*b.area+i])return(l+1)*S;return 0}
-  at(x,y,z){const a=this.gx(x),c=this.gz(z);if(y<0||a<0||c<0||a>=this.nx||c>=this.nz)return null;const k=c*this.nx+a,l=y/S|0;if(l>=this.H[k])return null;const b=this.builds[this.colB[k]];if(!b.alive){if(!b.hollow)return b;this.wake(b)}return b.alive[(l*b.d+c-b.z0)*b.w+a-b.x0]?b:null}
+  floorAt(x,z,y){const k9=this.deck;if(k9&&y>k9.top-8)return k9.roof(x,z,y);const a=this.gx(x),c=this.gz(z);if(a<0||c<0||a>=this.nx||c>=this.nz)return 0;const k=c*this.nx+a,id=this.colB[k],t=this.H[k];if(id<0||!t)return 0;const b=this.builds[id],top=Math.min(t-1,Math.trunc((y+1.5)/S)-1);if(!b.alive&&b.hollow)this.wake(b);if(!b.alive)return top>=0?(top+1)*S:0;const i=(c-b.z0)*b.w+a-b.x0;for(let l=top;l>=0;l--)if(b.alive[l*b.area+i])return(l+1)*S;return 0}
+  at(x,y,z){const k9=this.deck;if(k9&&y>k9.top-8)return k9.at(x,y,z);const a=this.gx(x),c=this.gz(z);if(y<0||a<0||c<0||a>=this.nx||c>=this.nz)return null;const k=c*this.nx+a,l=y/S|0;if(l>=this.H[k])return null;const b=this.builds[this.colB[k]];if(!b.alive){if(!b.hollow)return b;this.wake(b)}return b.alive[(l*b.d+c-b.z0)*b.w+a-b.x0]?b:null}
   solid(p){return this.at(p.x,p.y,p.z)}
   ray(p,d,most){let t=0;while(t<most){const y=p.y+d.y*t;if(y<0)return t;if(this.at(p.x+d.x*t,y,p.z+d.z*t))return Math.max(t-.5,0);t+=1}return most}
   solidNear(p,r,h){for(const y of[.22,.6,1])for(let i=0;i<8;i++)if(this.at(p.x+Math.cos(TAU*i/8)*r,p.y+h*y,p.z+Math.sin(TAU*i/8)*r))return true;return false}

@@ -1,7 +1,7 @@
 // Brick's ten weapons and the motorcycle's four; everything else is in arms.js. Numbers match the Mac game.
-import {THREE,V,r3,rr,rnd,clamp,toward,TAU,Q,U,G} from './core.js';import {NAMES as N2,WAIT as W2,extend} from './arms.js';
-export const NAMES={0:'Siege Cannon',1:'Rocket Storm',2:'Melt Beam',3:'Gatling Gun',4:'Flamethrower',5:'Chain Lightning',6:'Bouncy Bombs',7:'Black Hole',8:'Earthquake',9:'Meteor',22:'Fireworks',23:'Fire Wheels',24:'Fire Trail',25:'Nitro Wheelie',...N2};
-export const WAIT={0:.85,1:2.3,2:0,3:.065,4:0,5:1,6:1.3,7:8,8:9,9:8,22:.35,23:1.1,24:6,25:3,...W2};
+import {THREE,V,r3,rr,rnd,clamp,toward,TAU,Q,U,G} from './core.js';import {NAMES as N2,WAIT as W2,extend} from './arms.js';import {NAMES5,WAIT5,extend5} from './arms4.js';
+export const NAMES={0:'Siege Cannon',1:'Rocket Storm',2:'Melt Beam',3:'Gatling Gun',4:'Flamethrower',5:'Chain Lightning',6:'Bouncy Bombs',7:'Black Hole',8:'Earthquake',9:'Meteor',22:'Fireworks',23:'Fire Wheels',24:'Fire Trail',25:'Nitro Wheelie',...N2,...NAMES5};
+export const WAIT={0:.85,1:2.3,2:0,3:.065,4:0,5:1,6:1.3,7:8,8:9,9:8,22:.35,23:1.1,24:6,25:3,...W2,...WAIT5};
 const UP=V(0,1,0),hot=(r,g,b,o={})=>new THREE.MeshBasicMaterial({color:new THREE.Color(r,g,b),toneMapped:false,...o});
 export class Weapons{
   constructor(scene,city,fx,sfx,mech){Object.assign(this,{scene,city,fx,sfx,mech,shots:[],embers:[],queue:0,qt:0,pod:0,heat:0,trail:0,nitro:0,next:0,spot:V(),cool:{}});for(const k in WAIT)this.cool[k]=0;
@@ -84,4 +84,4 @@ export class Weapons{
     if(!bang)return false;if(s.k===0)this.hit(s.p.clone().addScaledVector(d,1.5),7.6,2.3,1.45,d.multiplyScalar(6));else this.hit(s.p.clone().add(d),4.6,1.35,.8,d.multiplyScalar(3));return true;
   }
 }
-extend(Weapons);
+extend(Weapons);extend5(Weapons);

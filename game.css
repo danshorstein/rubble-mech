@@ -94,3 +94,21 @@ body:not(.speed) #read{display:none}
 @media(orientation:portrait){.touch #toasts{top:122px}}
 @media(max-height:480px) and (orientation:landscape){#toasts{top:14px}}
 body:not(.touch) #hint{bottom:max(16%,128px)}
+/* puzzles and mini games */
+#hack{height:62px;padding:0 22px;border-radius:14px;background:#7dff9a;color:var(--night);font-weight:800;font-size:22px}#hack[hidden]{display:none}@media(max-height:480px){#hack{height:50px}}
+kbd{font:700 13px/1 'Saira Condensed',system-ui,sans-serif;border:1.5px solid currentColor;border-radius:4px;padding:2px 5px;margin-left:8px;opacity:.75}.touch kbd{display:none}
+#task{position:absolute;left:14px;top:10px;max-width:min(340px,58vw);line-height:1.15}#task[hidden],#talk[hidden],#card[hidden],#powers[hidden],#powers [hidden],#task [hidden]{display:none}#task b{display:block;font-weight:800;font-size:26px}#task span{display:block;font-size:18px}#task em{display:block;font-style:normal;font-weight:700;font-size:17px;color:#ffc24d;margin-top:3px;font-variant-numeric:tabular-nums}
+#task>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#task button,#powers button{height:44px;padding:0 13px;border-radius:10px;background:#1a1210c9;border:1px solid #fff4;font-weight:700;font-size:16px}
+#talk{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(440px,38vw);background:var(--ink);color:var(--night);text-shadow:none;font-weight:700;font-size:19px;line-height:1.2;padding:11px 16px;border-radius:14px}
+#card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:min(460px,calc(100vw - 32px));background:#17110ff0;border-radius:18px;padding:18px 24px;text-align:center;text-shadow:none}#card h2{font-weight:800;font-size:34px;line-height:1.05;margin:0 0 6px}#card p{font-size:18px;line-height:1.25;margin:4px 0}#card>div:last-child{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}#card button{height:50px;padding:0 18px;border-radius:12px;font-weight:800;font-size:19px;background:var(--ink);color:var(--night)}#card button:first-child{background:var(--sun)}
+#card .won{color:#7dff9a;font-weight:700}.touch .keys2{display:none}#card .stars{font-size:44px;line-height:1}.star{font-style:normal;color:#ffc24d}.star.no{color:#fff3}
+#powers{position:absolute;left:14px;top:112px;display:grid;gap:8px;justify-items:start}#powers button{background:#1f6b36d9}#powers .on{background:var(--sun);color:var(--night)}#powers .off{opacity:.55}.job #powers,.foot #powers{display:none}
+.job #score,.job #out,.job #morph,.deck #arms{display:none!important}#cross.hot{border-color:#7dff9a;box-shadow:0 0 0 3px #7dff9a55,0 0 6px #0007}.carded #hint{display:none}
+#shelf.play article{grid-template-columns:minmax(0,1fr) auto}
+@media(orientation:portrait){#talk{top:auto;bottom:auto;top:176px;max-width:calc(100vw - 32px)}#task{max-width:calc(100vw - 80px)}#card{top:46%}}
+@media(max-height:480px) and (orientation:landscape){#task b{font-size:21px}#task span,#task em{font-size:15px}#task button{height:40px;padding:0 10px}#talk{font-size:16px;padding:8px 12px}#card{padding:12px 18px;top:42%}#card h2{font-size:26px}#card p{font-size:16px}#card button{height:44px}#powers{top:74px}#powers button{height:40px}}
+.carded #talk,.job.carded #pads{display:none!important}
+@media(orientation:portrait){body:not(.job) #card{top:33%}}
+@media(max-height:480px) and (orientation:landscape){#task{max-width:34vw}#talk{left:37vw;transform:none;max-width:42vw}}
+.job.carded #task>div{display:none}
+@media(max-height:480px) and (orientation:landscape){.carded:not(.job) #gun{visibility:hidden}}
